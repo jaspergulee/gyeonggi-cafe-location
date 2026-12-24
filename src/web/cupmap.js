@@ -1,6 +1,5 @@
 /* 커피잔 지도: 첫 화면에서는 크게, 다른 쪽에서는 왼쪽 아래 축소 지도 */
 const cupBox = $("#cup"),
-  lens = $("#lens"),
   phone = matchMedia("(max-width: 999px)"),
   HOME = [127.13, 37.565],
   MINI = [200, 96],
@@ -36,7 +35,6 @@ function level() {
     cupMap[key][home() ? "enable" : "disable"]();
   if (home()) cupMap.touchZoomRotate.disableRotation();
   grip();
-  outline();
 }
 
 /** 휴대폰 첫 화면은 확대 전까지 끌기 대신 화면 이동 */
@@ -112,7 +110,6 @@ function pour() {
     if (phone.matches) peek(false);
   });
   cupMap.on("zoomend", grip);
-  cupMap.on("move", outline);
   cupMap.on("mousemove", e => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => hint(e));

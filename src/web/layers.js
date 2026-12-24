@@ -67,7 +67,8 @@ const get = name => ["get", name],
     ...["motorway", motorway, "trunk", trunk, "primary", primary],
     other,
   ],
-  whenOpen = (open, shut) => ["match", get("open"), 1, open, shut];
+  whenOpen = (open, shut) => ["match", get("open"), 1, open, shut],
+  onLeft = (left, right) => ["match", get("side"), "left", left, right];
 
 const layer = (id, type, source, { from, filter, min, max, layout = {}, paint = {} }) => ({
   id,
@@ -324,15 +325,15 @@ function sceneStyle() {
       ...cafes(),
       ...names(9),
       text("mark", "marks", get("text"), 13, {
-        filter: ["has", "icon"],
+        filter: ["all", ["has", "icon"], ["!=", get("side"), "hidden"]],
         layout: {
           "icon-image": get("icon"),
           "icon-anchor": "bottom",
           "icon-allow-overlap": true,
           "icon-padding": 0,
-          "text-anchor": "left",
-          "text-justify": "left",
-          "text-offset": [1.25, -3.35],
+          "text-anchor": onLeft("right", "left"),
+          "text-justify": onLeft("right", "left"),
+          "text-offset": onLeft(["literal", [-1.25, -3.35]], ["literal", [1.25, -3.35]]),
           "text-line-height": 1.15,
           "text-padding": 3,
           "symbol-sort-key": get("order"),

@@ -1,10 +1,12 @@
 /* 선택한 위치의 3D 주변 지도 */
 const RANGES = { far: { zoom: 11, pitch: 61 }, near: { zoom: 14.8, pitch: 58 } },
   NEAREST = { far: 2200, near: 500 }, // 이보다 가까운 랜드마크는 깃발과 겹쳐 생략 (m)
+  [LABEL_WIDTH, LABEL_TOP] = [110, 58], // 랜드마크 지점에서 이름표 끝까지 (px)
   PINS = [];
 let scene = null,
   range = "far",
-  overlay = null,
+  marks = [],
+  flags = [],
   cafesShown = true;
 const maps = () => [cupMap, scene].filter(Boolean);
 
@@ -31,7 +33,7 @@ function openScene() {
     }
     scene.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-right");
     scene.on("click", e => go({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
-    scene.on("move", outline);
+    scene.on("moveend", turnLabels);
     styled(scene, () => showCafes(cafesShown));
   }
   scene.resize();
@@ -41,58 +43,40 @@ function openScene() {
 /** 선택 위치로 이동하고 랜드마크와 거리 표시 */
 function focus(r) {
   if (!scene) return;
-  const marks = nearby(r.x, r.y, NEAREST[range]).map((q, i) =>
-      point(q.lon, q.lat, {
-        icon: q.type,
-        color: MARKS[q.type][0],
-        order: i,
-        text: `${q.name}\n${q.type === "peak" ? `해발 ${integer(q.v)}m` : distance(q.d)}`,
-      }),
-    ),
-    flags = selection().map(q =>
-      point(q.lon, q.lat, { text: q === r ? `00${short(q)}00` : "000" }),
-    ),
-    rings = [1, 3, 10].flatMap(km => {
-      const circle = ring(r.x, r.y, km * 1000);
-      return [line(circle), point(...circle[36], { name: `${km}km` })];
-    });
+  marks = nearby(r.x, r.y, NEAREST[range]).map((q, i) =>
+    point(q.lon, q.lat, {
+      icon: q.type,
+      color: MARKS[q.type][0],
+      order: i,
+      side: "right",
+      text: `${q.name}\n${q.type === "peak" ? `해발 ${integer(q.v)}m` : distance(q.d)}`,
+    }),
+  );
+  flags = selection().map(q => point(q.lon, q.lat, { text: q === r ? `00${short(q)}00` : "000" }));
+  const rings = [1, 3, 10].flatMap(km => {
+    const circle = ring(r.x, r.y, km * 1000);
+    return [line(circle), point(...circle[36], { name: `${km}km` })];
+  });
   styled(scene, () => {
     scene.getSource("marks").setData(collect([...marks, ...flags]));
     scene.getSource("rings").setData(collect(rings));
   });
   scene.flyTo({ center: [r.lon, r.lat], ...RANGES[range], bearing: -18, duration: 1700 });
-  outline();
 }
 
-/** 3D 지도에 보이는 범위를 축소 지도에 표시 */
-function outline() {
-  overlay?.remove();
-  if (!scene || view() !== "site") return;
-  const { clientWidth: w, clientHeight: h } = $("#scene"),
-    { lng, lat } = scene.getCenter(),
-    [x, y] = TM.fwd(lat, lng),
-    p = (scene.getPitch() * Math.PI) / 180,
-    b = (scene.getBearing() * Math.PI) / 180,
-    f = h * 1.5,
-    meter = EARTH / 512 / 2 ** scene.getZoom();
-  const corner = ([u, v]) => {
-    const t = (f * Math.cos(p)) / Math.max(f * Math.cos(p) - v * Math.sin(p), f * 0.12),
-      side = t * u * meter,
-      ahead = (t * (f * Math.sin(p) + v * Math.cos(p)) - f * Math.sin(p)) * meter,
-      [la, lo] = TM.inv(
-        x + side * Math.cos(b) + ahead * Math.sin(b),
-        y - side * Math.sin(b) + ahead * Math.cos(b),
-      ),
-      q = cupMap.project([lo, la]);
-    return `${q.x},${q.y}`;
-  };
-  const corners = [
-    [-w / 2, h / 2],
-    [w / 2, h / 2],
-    [w / 2, -h / 2],
-    [-w / 2, -h / 2],
-  ];
-  overlay = el("polygon", { points: corners.map(corner).join(" ") }, lens);
+/** 오른쪽 끝이나 단추에 걸리는 이름표는 왼쪽에 배치, 단추 뒤의 랜드마크는 숨김 */
+function turnLabels() {
+  const map = $("#scene").getBoundingClientRect(),
+    turn = $("#turn").getBoundingClientRect(),
+    sides = marks.map(q => {
+      const { x, y } = scene.project(q.geometry.coordinates),
+        edge = (map.top + y - LABEL_TOP < turn.bottom ? turn.left : map.right) - map.left;
+      if (x < edge - LABEL_WIDTH || x > map.width) return "right";
+      return x < edge ? "left" : "hidden";
+    });
+  if (marks.every((q, k) => q.properties.side === sides[k])) return;
+  marks.forEach((q, k) => (q.properties.side = sides[k]));
+  styled(scene, () => scene.getSource("marks").setData(collect([...marks, ...flags])));
 }
 
 /** 두 지도의 핀. 3D 지도에서는 이동 가능한 깃발 */
