@@ -1,4 +1,4 @@
-"""대시보드와 파이썬 계산의 일치 여부, 화면 동작 (Chrome)
+"""대시보드와 파이썬 계산의 일치 여부, 도로 누락, 화면 동작 (Chrome)
 
 uv run --group web python tests/check_dashboard.py
 """
@@ -7,7 +7,9 @@ import json
 import sys
 from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
+import shapely
 from playwright.sync_api import Page, sync_playwright
 from pyproj import Transformer
 
@@ -144,6 +146,19 @@ def check_spots(spots, score, pages, xy) -> list[str]:
     return bad
 
 
+def missing_roads(spots, count: int = 20_000) -> tuple[int, float]:
+    """임의의 도로를 20m씩 따라간 지점 수, 그중 60m 안에 후보지가 없는 비율"""
+    roads = gpd.read_parquet(geo.OSM / "roads.parquet", columns=["fclass", "geometry"])
+    kinds = [k for k in geo.SPEED if not k.startswith("motorway")]
+    roads = roads[roads["fclass"].isin(kinds)].sample(count, random_state=7).to_crs(CRS)
+    p = shapely.get_coordinates(shapely.segmentize(roads.geometry.to_numpy(), 20))
+    towns = geo.suburbs().union_all()
+    shapely.prepare(towns)
+    p = p[shapely.contains_xy(towns, *p.T)]
+    p = p[geo.apartments().query(p)[0] > WALK]
+    return len(p), (spots.tree.query(p)[0] > 60).mean()
+
+
 def main() -> None:
     _, spots, model = load()
     score = percentile(model.fit().score())
@@ -183,7 +198,11 @@ def main() -> None:
     ]
     if np.mean(found) < 0.99:
         bad.append(f"주소 일치 {sum(found)}/{len(found)}")
-    print("\n".join(bad) or f"일치: 지점 {len(xy)}곳, 주소 {sum(found)}/{len(found)}건")
+    walked, missing = missing_roads(spots)
+    if missing > 0.001:
+        bad.append(f"도로 누락 {missing:.2%}")
+    summary = f"일치: 지점 {len(xy)}곳, 주소 {sum(found)}/{len(found)}건"
+    print("\n".join(bad) or f"{summary}, 도로 {walked:,}지점 중 누락 {missing:.2%}")
     sys.exit(bool(bad))
 
 
