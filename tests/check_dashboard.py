@@ -1,14 +1,14 @@
-"""대시보드와 파이썬 계산의 일치 여부 (macOS WebKit)
+"""대시보드와 파이썬 계산의 일치 여부, 화면 동작 (Chrome)
 
-uv run --with pyobjc-framework-WebKit --with pyobjc-framework-Cocoa python tests/check_dashboard.py
+uv run --group web python tests/check_dashboard.py
 """
 
 import json
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
+from playwright.sync_api import Page, sync_playwright
 from pyproj import Transformer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -22,64 +22,90 @@ from stats import percentile
 REACH = 300
 TOLERANCE = {"apt": 3, "off": 2, "pct": 0.02, "near": 1.5, "view": 0.6, "distance": 0.03}
 
-ANALYZE = """JSON.stringify({
-  spots: %s.map(([lat, lon]) => analyze({lat, lon})),
-  addresses: %s.map(q => { const r = locate(q); return r.lat ? TM.fwd(r.lat, r.lon) : null; })
+VIEWS = ("map", "site", "why", "trust", "after")
+FIGURES = 10
+
+ANALYZE = """([spots, addresses]) => ({
+  spots: spots.map(([lat, lon]) => analyze({lat, lon})),
+  addresses: addresses.map(q => { const r = locate(q); return r.lat ? TM.fwd(r.lat, r.lon) : null; })
 })"""
 
-LAYOUT = """JSON.stringify({
-  text: document.body.innerText,
-  overflow: document.documentElement.scrollWidth - innerWidth,
-  figures: [...document.querySelectorAll("figure")].map(f => f.querySelectorAll("path, line").length),
-  errors: window.errors
-})"""
+LAYOUT = """views => {
+  search();
+  return views.map(view => {
+    show(view);
+    return {
+      view: document.body.dataset.view,
+      text: document.body.innerText,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      shapes: [...document.querySelectorAll(`#view-${view} figure`)]
+        .map(f => f.querySelectorAll("path, rect, line").length)
+    };
+  });
+}"""
 
-SEARCH = """(() => {
+SEARCH = """() => {
   const count = s => document.querySelectorAll(s).length;
-  const state = () => [count("#compare tbody tr"), count(".pin.no"), PLACES.indexOf(SELECTED)];
+  const state = () => [count("#compare tbody tr"), count("#cupmap .pin.no"), PLACES.indexOf(SELECTED), document.body.dataset.view];
   const run = text => { document.querySelector("#q").value = text; search(); return state(); };
-  const examples = document.querySelector("#q").placeholder.split("\\n").slice(1);
-  const out = [run(examples.join("\\n")), run(examples.join("\\n"))];
+  const out = [run(EXAMPLES.join("\\n")), run(EXAMPLES.join("\\n"))];
   document.querySelectorAll("#compare tbody tr")[1].click();
-  out.push(state(), run(examples[0]));
+  out.push(state(), run(EXAMPLES[0]), run("경기도 없는면 없는리 1"));
   document.querySelector("#reset").click();
   out.push(state());
-  return JSON.stringify(out);
-})()"""
-SEARCH_RESULT = [[3, 3, 0], [3, 3, 0], [3, 3, 1], [1, 1, 0], [0, 0, -1]]
+  return out;
+}"""
+SEARCH_RESULT = [
+    [3, 3, 0, "site"],
+    [3, 3, 0, "site"],
+    [3, 3, 1, "site"],
+    [1, 1, 0, "site"],
+    [0, 0, -1, "map"],
+    [0, 0, -1, "map"],
+]
 
 
-def run_page(script: str, width: int = 1280) -> dict:
-    import AppKit
-    import WebKit
-    from Foundation import NSURL, NSDate, NSMakeRect, NSRunLoop
+def check_layout(page: Page, shown: list[str]) -> list[str]:
+    """쪽별 가로 넘침, 도표, 표기"""
+    width, bad = page.viewport_size["width"], []
+    layout = page.evaluate(LAYOUT, VIEWS)
+    text = "\n".join(q["text"] for q in layout)
+    bad += [f"{width}px: {s} 없음" for s in shown if s not in text]
+    bad += [f"{width}px: {w}" for w in ("undefined", "NaN", "null") if w in text]
+    bad += [f"{width}px {q['view']}: 가로 {q['overflow']}px" for q in layout if q["overflow"] > 0]
+    shapes = [n for q in layout for n in q["shapes"]]
+    if len(shapes) != FIGURES or min(shapes) < 3 or [q["view"] for q in layout] != list(VIEWS):
+        bad.append(f"{width}px 화면 구성: {shapes}")
+    return bad
 
-    app = AppKit.NSApplication.sharedApplication()
-    app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyProhibited)
-    hook = "window.errors = []; addEventListener('error', e => errors.push(e.message));"
-    config = WebKit.WKWebViewConfiguration.alloc().init()
-    config.userContentController().addUserScript_(
-        WebKit.WKUserScript.alloc().initWithSource_injectionTime_forMainFrameOnly_(hook, 0, True)
-    )
-    frame = NSMakeRect(0, 0, width, 900)
-    view = WebKit.WKWebView.alloc().initWithFrame_configuration_(frame, config)
-    url = NSURL.fileURLWithPath_(str(PAGE))
-    view.loadFileURL_allowingReadAccessToURL_(url, url.URLByDeletingLastPathComponent())
 
-    def wait(done, limit: float = 60) -> None:
-        start = time.time()
-        while not done() and time.time() - start < limit:
-            step = NSDate.dateWithTimeIntervalSinceNow_(0.1)
-            NSRunLoop.currentRunLoop().runUntilDate_(step)
-
-    result, opened = [], time.time()
-    wait(lambda: not view.isLoading() and time.time() - opened > 2)
-    view.evaluateJavaScript_completionHandler_(script, lambda r, e: result.append((r, e)))
-    wait(lambda: result)
-    value, error = result[0]
-    if error:
-        raise RuntimeError(error)
-    return json.loads(value)
+def check_moves(page: Page) -> list[str]:
+    """지도 클릭, 축소 지도 확대, 메뉴, 뒤로 가기"""
+    view = lambda: page.evaluate("document.body.dataset.view")
+    peek = lambda: page.evaluate("document.querySelector('#cup').classList.contains('peek')")
+    page.evaluate("reset()")
+    page.wait_for_function("cupMap.loaded() && !cupMap.isMoving()")
+    page.wait_for_timeout(800)
+    steps, box = [], page.locator("#cupmap").bounding_box()
+    at = page.evaluate("cupMap.project([127.3478, 37.6073])")
+    page.mouse.click(box["x"] + at["x"], box["y"] + at["y"])
+    steps += [view(), page.evaluate("Math.hypot(SELECTED.x - 230698, SELECTED.y - 556414) < 3000")]
+    page.wait_for_timeout(900)
+    page.locator("#cup .hole").hover()
+    page.wait_for_timeout(500)
+    steps.append(peek())
+    page.mouse.move(700, 40)
+    page.wait_for_timeout(500)
+    steps.append(peek())
+    for name in ("why", "map"):
+        page.click(f"#nav a[href='#{name}']")
+        steps.append(view())
+    page.go_back()
+    steps.append(view())
+    page.click(".grow")
+    steps.append(view())
+    expected = ["site", True, True, False, "why", "site", "why", "map"]
+    return [] if steps == expected else [f"화면 이동: {steps}"]
 
 
 def check_spots(spots, score, pages, xy) -> list[str]:
@@ -132,27 +158,31 @@ def main() -> None:
     picked = [t for T in tables for t in T.sample(200, random_state=7).itertuples()]
     queries = [f"{t.city} {t.town} {t.key} {t.n}" + f"-{t.sub}" * (t.sub > 0) for t in picked]
 
-    points = np.column_stack([lat, lon]).tolist()
-    page = run_page(ANALYZE % (json.dumps(points), json.dumps(queries, ensure_ascii=False)))
-    bad = check_spots(spots, score, page["spots"], xy)
+    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
+    shown = [f"{results['models']['spot'][0]:.1f}점", f"{results['deciles'][0]:.0f}%"]
+    with sync_playwright() as p:
+        browser, bad = p.chromium.launch(channel="chrome"), []
+
+        def visit(width: int) -> Page:
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.on("pageerror", lambda e: bad.append(f"{width}px: {e}"))
+            page.goto(PAGE.as_uri())
+            return page
+
+        page = visit(1280)
+        answer = page.evaluate(ANALYZE, [np.column_stack([lat, lon]).tolist(), queries])
+        if (state := page.evaluate(SEARCH)) != SEARCH_RESULT:
+            bad.append(f"검색: {state}")
+        bad += check_moves(page) + check_layout(page, shown) + check_layout(visit(390), shown)
+        browser.close()
+
+    bad += check_spots(spots, score, answer["spots"], xy)
     found = [
         p is not None and np.hypot(p[0] - t.x, p[1] - t.y) < 60
-        for p, t in zip(page["addresses"], picked)
+        for p, t in zip(answer["addresses"], picked)
     ]
     if np.mean(found) < 0.99:
         bad.append(f"주소 일치 {sum(found)}/{len(found)}")
-
-    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
-    shown = [f"{results['models']['spot'][0]:.1f}점", f"{results['deciles'][0]:.0f}%"]
-    for width in (1280, 390):
-        layout = run_page(LAYOUT, width)
-        bad += layout["errors"] + [f"{width}px: {s} 없음" for s in shown if s not in layout["text"]]
-        if layout["overflow"] > 0 or len(layout["figures"]) != 5 or min(layout["figures"]) < 4:
-            bad.append(f"{width}px 화면 구성: {layout['overflow']}, {layout['figures']}")
-        bad += [f"{width}px: {w}" for w in ("undefined", "NaN") if w in layout["text"]]
-    if (state := run_page(SEARCH)) != SEARCH_RESULT:
-        bad.append(f"검색: {state}")
-
     print("\n".join(bad) or f"일치: 지점 {len(xy)}곳, 주소 {sum(found)}/{len(found)}건")
     sys.exit(bool(bad))
 

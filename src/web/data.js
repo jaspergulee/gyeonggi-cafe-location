@@ -1,3 +1,10 @@
+for (const [family, source, weight] of [
+  ["Title", "title", "400"],
+  ["Body", "body", "400 900"],
+  ["Map Medium", "body", "400 900"],
+  ["Map Bold", "body", "400 900"],
+])
+  document.fonts.add(new FontFace(family, `url(${ART[source]}) format("woff2")`, { weight }));
 const $ = s => document.querySelector(s),
   RESULTS = DATA.res,
   ROAD = DATA.road,
@@ -26,11 +33,11 @@ const STEP = 2.5,
   CELL = 300,
   unpack = q => ({
     x: Float64Array.from(b64(q.x, Uint16Array), v => q.o[0] + v * STEP),
-    y: Float64Array.from(b64(q.y, Uint16Array), v => q.o[1] + v * STEP)
+    y: Float64Array.from(b64(q.y, Uint16Array), v => q.o[1] + v * STEP),
   });
 for (const k of ["gx", "gy", "p"]) ROAD[k] = b64(ROAD[k], Uint16Array);
-for (const k of ["n", "x", "y", "town", "food", "cafe", "road", "view"]) ROAD[k] = b64(ROAD[k],
-  Uint8Array);
+for (const k of ["n", "x", "y", "town", "food", "cafe", "road", "view"])
+  ROAD[k] = b64(ROAD[k], Uint8Array);
 const CELLS = ROAD.gx.length,
   FIRST = new Uint32Array(CELLS + 1);
 for (let i = 0; i < CELLS; i++) FIRST[i + 1] = FIRST[i] + ROAD.n[i];
@@ -48,16 +55,25 @@ const TM = (() => {
   const a = 6378137,
     f = 1 / 298.257222101,
     n = f / (2 - f),
-    A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64),
+    A = (a / (1 + n)) * (1 + (n * n) / 4 + n ** 4 / 64),
     r = Math.PI / 180,
     L0 = 127 * r,
-    e = 2 * Math.sqrt(n) / (1 + n);
-  const al = [n / 2 - 2 / 3 * n * n + 5 / 16 * n ** 3, 13 / 48 * n * n - 3 / 5 * n ** 3, 61 /
-      240 * n ** 3
+    e = (2 * Math.sqrt(n)) / (1 + n);
+  const al = [
+      n / 2 - (2 / 3) * n * n + (5 / 16) * n ** 3,
+      (13 / 48) * n * n - (3 / 5) * n ** 3,
+      (61 / 240) * n ** 3,
     ],
-    be = [n / 2 - 2 / 3 * n * n + 37 / 96 * n ** 3, n * n / 48 + n ** 3 / 15, 17 / 480 * n **
-    3],
-    de = [2 * n - 2 / 3 * n * n - 2 * n ** 3, 7 / 3 * n * n - 8 / 5 * n ** 3, 56 / 15 * n ** 3];
+    be = [
+      n / 2 - (2 / 3) * n * n + (37 / 96) * n ** 3,
+      (n * n) / 48 + n ** 3 / 15,
+      (17 / 480) * n ** 3,
+    ],
+    de = [
+      2 * n - (2 / 3) * n * n - 2 * n ** 3,
+      (7 / 3) * n * n - (8 / 5) * n ** 3,
+      (56 / 15) * n ** 3,
+    ];
   const raw = (lat, lon) => {
     const p = Math.sin(lat * r),
       l = lon * r - L0,
@@ -91,8 +107,8 @@ const TM = (() => {
       });
       const q = Math.asin(Math.sin(u) / Math.cosh(v));
       let lat = q;
-      de.forEach((c, i) => lat += c * Math.sin(2 * (i + 1) * q));
+      de.forEach((c, i) => (lat += c * Math.sin(2 * (i + 1) * q)));
       return [lat / r, 127 + Math.atan2(Math.sinh(v), Math.cos(u)) / r];
-    }
+    },
   };
 })();

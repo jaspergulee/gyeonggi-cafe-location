@@ -5,6 +5,7 @@ uv run python src/dashboard.py
 
 import base64
 import json
+import re
 
 import numpy as np
 
@@ -18,7 +19,11 @@ from stats import percentile
 
 PAGE = ROOT / "index.html"
 SOURCE = ROOT / "src"
-SCRIPTS = ["data", "analyze", "address", "charts", "map", "panel", "summary", "main"]
+SCRIPTS = [
+    "data", "analyze", "address", "charts", "cup", "layers", "maps", "panel", "summary",
+    "cupmap", "scene", "main",
+]  # fmt: skip
+TYPES = {".webp": "image/webp", ".woff2": "font/woff2"}
 RESOLUTION = 2.5  # 좌표 저장 단위 (m)
 
 
@@ -101,15 +106,32 @@ def address_data() -> dict:
     return out
 
 
+def embed(name: str) -> str:
+    path = SOURCE / "web" / "assets" / name
+    code = base64.b64encode(path.read_bytes()).decode()
+    return f"data:{TYPES[path.suffix]};base64,{code}"
+
+
+def art() -> dict:
+    files = {"relief": "relief.webp", "body": "body.woff2", "title": "title.woff2"}
+    tables = {
+        name: json.loads((SOURCE / "web" / "assets" / f"{name}.json").read_text(encoding="utf-8"))
+        for name in ("borders", "landmarks")
+    }
+    return {key: embed(name) for key, name in files.items()} | tables
+
+
 def assemble(data: dict) -> str:
     read = lambda name: (SOURCE / name).read_text(encoding="utf-8")
-    images = "url(https://unpkg.com/leaflet@1.9.4/dist/images/"
+    pack = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    style = re.sub(r"assets/([\w.]+)", lambda m: embed(m[1]), read("web/style.css"))
     parts = {
-        "__LEAFLET_CSS__": read("vendor/leaflet.css").replace("url(images/", images),
-        "__LEAFLET_JS__": read("vendor/leaflet.js"),
-        "__STYLE__": read("web/style.css"),
+        "__MAP_STYLE__": read("vendor/maplibre-gl.css"),
+        "__MAP_LIBRARY__": read("vendor/maplibre-gl.js").split("//# sourceMappingURL")[0],
+        "__STYLE__": style,
         "__SCRIPT__": "\n".join(read(f"web/{name}.js") for name in SCRIPTS),
-        "__DATA__": json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+        "__ART__": pack(art()),
+        "__DATA__": pack(data),
     }
     page = read("web/page.html")
     for key, value in parts.items():

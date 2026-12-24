@@ -4,7 +4,9 @@
 
 **[대시보드](https://GITHUB_ID.github.io/gyeonggi-cafe-location/)** | [분석 노트북](analysis.ipynb)
 
-![대시보드](docs/screenshot.png)
+![첫 화면](docs/cover.webp)
+
+![주변 지도](docs/site.webp)
 
 ## 주요 결과
 
@@ -22,7 +24,9 @@
 ## 대시보드 기능
 
 - 주소, 좌표, 지도 클릭 기반 입지 점수 조회
-- 최대 20곳 동시 비교
+- 3D 주변 지도: 지명, 산, 호수, 역, 나들목, 관광지와의 거리
+- 도로변 점수와 대형카페 위치의 확대, 위성 사진 비교
+- 최대 20곳 동시 비교, 핀 이동 시 즉시 재계산
 - 요인별 순위와 반경 3km 대형카페 현황
 
 ## 분석 방법
@@ -46,6 +50,9 @@
 | 행정동 경계 | [admdongkor](https://github.com/vuski/admdongkor) | `data/geo/` |
 | 도로, 건물, 토지이용 | [OpenStreetMap, Geofabrik](https://download.geofabrik.de/asia/south-korea/index.html) | `data/osm/` |
 | 표고 | [Copernicus DEM 30m](https://registry.opendata.aws/copernicus-dem/) | `data/dem/` |
+| 주요관광지점 입장객통계 | [문화체육관광부](https://know.tour.go.kr) | `data/tourism/` |
+
+화면 지도: [OpenFreeMap](https://openfreemap.org), [Mapzen 고도 타일](https://registry.opendata.aws/terrain-tiles/), Esri World Imagery
 
 원자료와 상호가 포함된 판별용 라벨(`data/labels/`)은 저장소에서 제외
 
@@ -65,7 +72,12 @@ src/
   grid_model.py       비교용 격자 모델
   survival.py         유지율
   evaluate.py         전진 검증
+  backdrop.py         지형 그림과 시군 경계
+  landmarks.py        관광지, 호수, 산, 역, 나들목
+  fonts.py            글꼴 부분집합
   dashboard.py        대시보드 생성
+  web/                화면 구조, 양식, 동작
+  vendor/             MapLibre GL JS, 사용권 고지
 tests/
 ```
 
@@ -77,5 +89,14 @@ uv run pytest                      # 자료 불필요
 uv run python src/prepare.py       # 자료 정제
 uv run python src/spot_model.py    # 도로변 지점과 조망 계산
 uv run python src/evaluate.py      # 검증
-uv run python src/dashboard.py     # 대시보드
+
+uv run --group web python src/backdrop.py     # 지형 그림
+uv run --group web python src/landmarks.py    # 랜드마크
+uv run --group web python src/fonts.py        # 글꼴
+uv run python src/dashboard.py                # 대시보드
+uv run --group web python tests/check_dashboard.py
 ```
+
+## 글꼴과 라이브러리
+
+Jua, Wanted Sans (SIL OFL 1.1) · MapLibre GL JS (BSD 3-Clause) · Lucide (ISC)
