@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>경기도 교외 대형카페 입지 분석</title>
+  <style>__LEAFLET_CSS__</style>
+  <style>__STYLE__</style>
+  <script>__LEAFLET_JS__</script>
+</head>
+<body>
+  <nav id="nav">
+    <div>
+      <a href="#answer">개요</a>
+      <a href="#map">입지 지도</a>
+      <a href="#why">입지 요인</a>
+      <a href="#trust">신뢰도</a>
+      <a href="#after">운영 현황</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="answer">
+      <h1>경기도 교외 대형카페 입지 분석</h1>
+      <p class="lead" id="lead"></p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section id="map">
+      <h2>입지 지도</h2>
+      <div class="tools">
+        <form id="find">
+          <textarea id="q" rows="4" spellcheck="false" aria-label="주소 또는 좌표"
+            placeholder="예)&#10;파주시 탄현면 헤이리마을길 82&#10;남양주시 조안면 다산로 767&#10;광주시 남종면 분원리 65"></textarea>
+          <button class="btn main">검색</button>
+          <button type="button" class="btn" id="reset">초기화</button>
+        </form>
+        <div class="seg" id="show" role="group" aria-label="표시 구간">
+          <button data-min="75" class="on">상위 25%</button><button data-min="90">10%</button><button data-min="99">1%</button>
+        </div>
+        <label class="check"><input type="checkbox" id="real" checked><i class="dot open"></i>대형카페</label>
+      </div>
+      <p id="msg" role="status"></p>
+      <div id="compare"></div>
+      <div class="maprow">
+        <div id="lmap"></div>
+        <aside id="panel" aria-live="polite"></aside>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section id="why">
+      <h2>입지 요인</h2>
+      <p class="sub" id="whysub"></p>
+      <div class="two">
+        <figure id="cond"></figure>
+        <div id="whysay"></div>
+      </div>
+    </section>
+
+    <section id="trust">
+      <h2>신뢰도</h2>
+      <p class="sub" id="trustsub"></p>
+      <div class="two even">
+        <figure id="ten"></figure>
+        <figure id="maps"></figure>
+      </div>
+      <div class="row" id="trustsay"></div>
+    </section>
+
+    <section id="after">
+      <h2>운영 현황</h2>
+      <p class="sub" id="aftersub"></p>
+      <div class="two even">
+        <figure id="last"></figure>
+        <figure id="trend"></figure>
+      </div>
+      <div class="row" id="size"></div>
+    </section>
+
+    <footer id="foot">
+      <p><b>자료 출처</b> 행정안전부 지방행정 인허가 · 소상공인시장진흥공단 상가정보 · 국토교통부 건축물대장 · OpenStreetMap · Copernicus DEM</p>
+    </footer>
+  </main>
+  <div id="tip"></div>
+
+  <script>
+const DATA = __DATA__;
+__SCRIPT__
+  </script>
+</body>
+</html>

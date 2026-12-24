@@ -1,0 +1,135 @@
+"""단일 HTML 대시보드 생성
+
+uv run python src/dashboard.py
+"""
+
+import base64
+import json
+
+import numpy as np
+
+import address
+import geo
+from config import NEAR, OUT, ROOT, WALK
+from evaluate import load
+from grid_model import SPACING, Panel
+from spot_model import FAR, Spots
+from stats import percentile
+
+PAGE = ROOT / "index.html"
+SOURCE = ROOT / "src"
+SCRIPTS = ["data", "analyze", "address", "charts", "map", "panel", "summary", "main"]
+RESOLUTION = 2.5  # 좌표 저장 단위 (m)
+
+
+def encode(values, dtype: str) -> str:
+    return base64.b64encode(np.asarray(values).astype("<" + dtype).tobytes()).decode()
+
+
+def encode_xy(xy: np.ndarray) -> dict:
+    origin = np.floor(xy.min(0))
+    x, y = np.round((xy - origin) / RESOLUTION).T
+    return {"o": origin.tolist(), "x": encode(x, "u2"), "y": encode(y, "u2")}
+
+
+def road_data(spots: Spots, score: np.ndarray) -> dict:
+    """300m 격자 순서로 압축한 도로변 지점"""
+    u, X, step = spots.xy / SPACING, spots.features(), np.log1p(FAR) / 255
+    low = np.floor(u.min(0))
+    cells, cell, count = np.unique(
+        np.floor(u) - low, axis=0, return_inverse=True, return_counts=True
+    )
+    order = np.argsort(cell, kind="stable")
+    town = spots.points["town"].str.removeprefix("경기도 ")
+    town = town.str.replace(r"시(?=.+구 )", "시 ", regex=True)
+    names, town = np.unique(town.to_numpy(str), return_inverse=True)
+    x, y = (u[order] % 1 * 256).astype(int).T
+    rank = spots.points["view_rank"].to_numpy()
+    view = np.where(np.isnan(rank), 255, np.round(np.nan_to_num(rank) / 50 * 127))
+    distances = np.round(X[order] / step)
+    return {
+        "gx": encode(cells[:, 0], "u2"),
+        "gy": encode(cells[:, 1], "u2"),
+        "g0": ((low + 0.5) * SPACING).tolist(),
+        "n": encode(count, "u1"),
+        "x": encode(x, "u1"),
+        "y": encode(y, "u1"),
+        "p": encode(np.round(score[order] * 100), "u2"),
+        "town": encode(town[order], "u1"),
+        "names": names.tolist(),
+        "step": step,
+        "near": NEAR,
+        **{key: encode(distances[:, j], "u1") for j, key in enumerate(["food", "cafe", "road"])},
+        "view": encode(view[order], "u1"),
+    }
+
+
+def cafe_data(panel: Panel) -> dict:
+    ev = panel.events
+    return {
+        "x": ev["x"].round(1).tolist(),
+        "y": ev["y"].round(1).tolist(),
+        "year": ev["year"].tolist(),
+        "area": ev["site_area"].round().astype(int).tolist(),
+        "end": ev["end"].dt.year.where(ev["closed"], 0).astype(int).tolist(),
+    }
+
+
+def apartment_data(spots: Spots) -> dict:
+    tree = geo.apartments()
+    nearby = np.nonzero(spots.tree.query(tree.data, distance_upper_bound=1500)[0] < 1500)[0]
+    nearest = tree.query(spots.xy, 3, workers=-1)[1]
+    return encode_xy(tree.data[np.union1d(nearby, nearest)])
+
+
+def address_data() -> dict:
+    out = {}
+    for kind, T in address.tables().items():
+        keys = address.KEYS[kind]
+        T = T.sort_values([*keys, "n", "sub"])
+        names = [
+            [k[0], k[1] if kind == "parcel" else sorted(g["town"].unique()), k[-1], len(g)]
+            for k, g in T.groupby(keys)
+        ]
+        out[kind] = {
+            "names": names,
+            "acc": address.errors(T, kind),
+            "n": encode(T["n"], "u2"),
+            "sub": encode(T["sub"], "u2"),
+            **encode_xy(T[["x", "y"]].to_numpy()),
+        }
+    return out
+
+
+def assemble(data: dict) -> str:
+    read = lambda name: (SOURCE / name).read_text(encoding="utf-8")
+    images = "url(https://unpkg.com/leaflet@1.9.4/dist/images/"
+    parts = {
+        "__LEAFLET_CSS__": read("vendor/leaflet.css").replace("url(images/", images),
+        "__LEAFLET_JS__": read("vendor/leaflet.js"),
+        "__STYLE__": read("web/style.css"),
+        "__SCRIPT__": "\n".join(read(f"web/{name}.js") for name in SCRIPTS),
+        "__DATA__": json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+    }
+    page = read("web/page.html")
+    for key, value in parts.items():
+        page = page.replace(key, value)
+    return page
+
+
+def main() -> None:
+    panel, spots, model = load()
+    data = {
+        "road": road_data(spots, percentile(model.fit().score())),
+        "cafes": cafe_data(panel),
+        "apt": apartment_data(spots),
+        "walk": WALK,
+        "places": address_data(),
+        "res": json.loads((OUT / "results.json").read_text(encoding="utf-8")),
+    }
+    PAGE.write_text(assemble(data), encoding="utf-8")
+    print(f"{PAGE.name} {PAGE.stat().st_size / 1e6:.1f}MB")
+
+
+if __name__ == "__main__":
+    main()
