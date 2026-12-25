@@ -20,7 +20,11 @@ const facts = rows => {
 };
 const block = (name, ...nodes) => {
   const d = make("div", null, "block");
-  if (name) d.append(make("h3", name));
+  if (name) {
+    const h = make("h3", name);
+    h.append(info(name));
+    d.append(h);
+  }
   d.append(...nodes);
   return d;
 };
@@ -46,17 +50,16 @@ function panel(r) {
   const score = make("div", null, "score");
   score.append(make("span", ok ? rankText(r.pct) : "점수 없음"));
   if (ok) score.append(cup(r.pct, 60, "ink"));
-  p.append(
-    score,
-    make(
-      "p",
-      ok
-        ? `경기 교외 도로변 ${integer(POINTS / 1e4)}만 지점 기준`
-        : { walk: "아파트 도보 상권", far: `도로 ${REACH}m 밖`, out: "분석 범위 밖" }[r.kind],
-      "note",
-    ),
+  const basis = make(
+    "p",
+    ok
+      ? `경기 교외 도로변 ${integer(POINTS / 1e4)}만 지점 기준`
+      : { walk: "아파트 도보 상권", far: `도로 ${REACH}m 밖`, out: "분석 범위 밖" }[r.kind],
+    "note",
   );
+  p.append(score, basis);
   if (ok) {
+    basis.append(info("점수"));
     const row = make("div", null, "cups");
     [
       ...r.feat.map(q => [q.k, q.rank, distance(q.m)]),

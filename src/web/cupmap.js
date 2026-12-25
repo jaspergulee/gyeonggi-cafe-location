@@ -1,5 +1,7 @@
 /* 커피잔 지도: 첫 화면에서는 크게, 다른 쪽에서는 왼쪽 아래 축소 지도 */
 const cupBox = $("#cup"),
+  back = $("#grow"),
+  bubble = $("#spot"),
   phone = matchMedia("(max-width: 999px)"),
   HOME = [127.13, 37.565],
   MINI = [200, 96],
@@ -8,7 +10,10 @@ const cupBox = $("#cup"),
 let cupMap = null,
   scale = 1,
   opened = 0,
-  timer = 0;
+  timer = 0,
+  calm = 0,
+  inside = false,
+  dragging = false;
 const enlarged = () => cupBox.classList.contains("peek");
 
 /** 경기도 전체가 잔에 들어오는 배율 */
@@ -22,25 +27,26 @@ function fit() {
 
 /** 잔 크기에 맞춰 이름표, 핀, 조작 방식 조정 */
 function level() {
-  const now = enlarged() ? "--peek" : "--mini";
-  scale = home() ? 1 : +page.style.getPropertyValue(now);
+  const open = home() || enlarged();
+  scale = home() ? 1 : +page.style.getPropertyValue(enlarged() ? "--peek" : "--mini");
   cupBox.style.setProperty("--k", 1 / scale);
   if (!cupMap) return;
   styled(cupMap, () => {
-    const visibility = home() || enlarged() ? "visible" : "none";
-    for (const id of ["city", "township"]) cupMap.setLayoutProperty(id, "visibility", visibility);
+    for (const id of ["city", "township"])
+      cupMap.setLayoutProperty(id, "visibility", open ? "visible" : "none");
     cupMap.setLayoutProperty("city", "text-size", 13 / Math.max(scale, 0.5));
   });
   for (const key of ["scrollZoom", "doubleClickZoom", "touchZoomRotate", "keyboard", "boxZoom"])
-    cupMap[key][home() ? "enable" : "disable"]();
-  if (home()) cupMap.touchZoomRotate.disableRotation();
+    cupMap[key][open ? "enable" : "disable"]();
+  if (open) cupMap.touchZoomRotate.disableRotation();
   grip();
+  tag();
 }
 
 /** 휴대폰 첫 화면은 확대 전까지 끌기 대신 화면 이동 */
 function grip() {
-  const still = phone.matches && cupMap.getZoom() < overview() + 0.3;
-  cupMap.dragPan[home() && !still ? "enable" : "disable"]();
+  const still = phone.matches && home() && cupMap.getZoom() < overview() + 0.3;
+  cupMap.dragPan[(home() || enlarged()) && !still ? "enable" : "disable"]();
 }
 
 /** 넓은 지도에서는 가장 가까운 점수 지점 선택 */
@@ -71,10 +77,47 @@ function peek(on) {
     () => {
       cupBox.classList.toggle("peek", on);
       opened = performance.now();
+      if (!on) rest();
       level();
+      follow();
     },
-    on ? 60 : 140,
+    on ? 60 : 220,
   );
+}
+
+/** 쪽을 옮기면 축소. 줄어드는 동안에는 마우스가 지나가도 그대로 */
+function shut() {
+  clearTimeout(timer);
+  inside = false;
+  calm = performance.now() + 700;
+  cupBox.classList.remove("peek");
+}
+
+/** 경기도 전체가 보이는 처음 상태 */
+const rest = (duration = 300) =>
+  cupMap?.easeTo({ center: HOME, zoom: overview(), bearing: 0, duration });
+
+/** 분석 쪽에서 고른 위치의 이름표와 이동 단추 */
+function tag() {
+  const r = SELECTED;
+  bubble.hidden = true;
+  if (!r || !cupMap || !enlarged() || view() === "site") return;
+  const lens = $("#cupmap").getBoundingClientRect(),
+    p = cupMap.project([r.lon, r.lat]),
+    half = cupMap.getContainer().clientWidth / 2;
+  if (Math.hypot(p.x - half, p.y - half) > half) return;
+  bubble.hidden = false;
+  bubble.firstChild.textContent = `${short(r)} · ${r.kind === "ok" ? rankText(r.pct) : "점수 없음"}`;
+  const x = lens.left + (p.x / half / 2) * lens.width - bubble.offsetWidth / 2,
+    y = lens.top + (p.y / half / 2) * lens.height - bubble.offsetHeight - 16;
+  bubble.style.left = Math.max(8, Math.min(innerWidth - bubble.offsetWidth - 8, x)) + "px";
+  bubble.style.top = y + "px";
+}
+
+/** 잔이 커지는 동안 이름표도 함께 이동 */
+function follow() {
+  tag();
+  if (performance.now() - opened < 400) requestAnimationFrame(follow);
 }
 
 /** WebGL 미지원: 그림 지도로 대체 */
@@ -99,6 +142,7 @@ function pour() {
       pitchWithRotate: false,
       touchPitch: false,
       maxPitch: 0,
+      clickTolerance: 6,
     });
   } catch {
     return flat();
@@ -107,9 +151,15 @@ function pour() {
   cupMap.on("click", e => {
     if (!home() && !(enlarged() && performance.now() - opened > 400)) return;
     go(snap(e.lngLat));
-    if (phone.matches) peek(false);
+    if (phone.matches && view() === "site") peek(false);
   });
   cupMap.on("zoomend", grip);
+  cupMap.on("move", tag);
+  cupMap.on("dragstart", () => (dragging = true));
+  cupMap.on("dragend", () => {
+    dragging = false;
+    if (!inside) peek(false);
+  });
   cupMap.on("mousemove", e => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => hint(e));
@@ -118,9 +168,41 @@ function pour() {
     cancelAnimationFrame(frame);
     hush();
   });
-  cupBox.addEventListener("pointerenter", e => e.pointerType === "mouse" && peek(true));
-  cupBox.addEventListener("pointerleave", e => e.pointerType === "mouse" && peek(false));
+  hoverCup();
+}
+
+/** 마우스가 잔이나 이름표에 있는 동안 확대. 단추 위에서는 크기를 바꾸지 않음 */
+function hoverCup() {
+  const mouse = run => e => e.pointerType === "mouse" && run(),
+    enter = () => {
+      inside = true;
+      peek(true);
+    },
+    leave = mouse(() => {
+      inside = false;
+      if (!dragging) peek(false);
+    });
+  for (const part of [cupBox, bubble]) {
+    // 멈춘 마우스 밑으로 잔이 지나갈 때는 확대하지 않고, 이미 커진 잔은 유지
+    part.addEventListener(
+      "pointerenter",
+      mouse(() => enlarged() && enter()),
+    );
+    part.addEventListener(
+      "pointermove",
+      mouse(() => inside || performance.now() < calm || enter()),
+    );
+    part.addEventListener("pointerleave", leave);
+  }
+  back.addEventListener(
+    "pointerenter",
+    mouse(() => clearTimeout(timer)),
+  );
+  back.addEventListener("pointerleave", leave);
   document.addEventListener("pointerdown", e => {
-    if (e.pointerType !== "mouse") peek(cupBox.contains(e.target));
+    if (e.pointerType === "mouse" || back.contains(e.target)) return;
+    inside = cupBox.contains(e.target) || bubble.contains(e.target);
+    peek(inside);
   });
+  bubble.lastChild.onclick = () => show("site");
 }

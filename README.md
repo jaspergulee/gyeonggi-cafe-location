@@ -24,10 +24,12 @@
 ## 대시보드 기능
 
 - 주소, 좌표, 지도 클릭 기반 입지 점수 조회
-- 3D 주변 지도: 지명, 산, 호수, 역, 나들목, 관광지와의 거리
+- 입체·평면 주변 지도: 지명, 산, 호수, 역, 나들목, 관광지와의 거리
 - 도로변 점수와 대형카페 위치의 확대, 위성 사진 비교
 - 최대 20곳 동시 비교, 핀 이동 시 즉시 재계산
 - 요인별 순위와 반경 3km 대형카페 현황
+- 축소 지도의 확대와 이동, 분석 도표에 선택 위치 표시
+- 도표 제목 옆 i 단추: 처음 보는 사람을 위한 설명
 
 ## 분석 방법
 
@@ -77,6 +79,7 @@ src/
   fonts.py            글꼴 부분집합
   dashboard.py        대시보드 생성
   web/                화면 구조, 양식, 동작
+    notes.md          도표 설명 글
   vendor/             MapLibre GL JS, 사용권 고지
 tests/
 ```
@@ -85,7 +88,6 @@ tests/
 
 ```bash
 uv sync
-uv run pytest                      # 자료 불필요
 uv run python src/prepare.py       # 자료 정제
 uv run python src/spot_model.py    # 도로변 지점과 조망 계산
 uv run python src/evaluate.py      # 검증
@@ -94,7 +96,15 @@ uv run --group web python src/backdrop.py     # 지형 그림
 uv run --group web python src/landmarks.py    # 랜드마크
 uv run --group web python src/fonts.py        # 글꼴
 uv run python src/dashboard.py                # 대시보드
-uv run --group web python tests/check_dashboard.py
+uv run --group web python tests/check_dashboard.py  # 계산 일치
+```
+
+자료 없이 가능한 작업
+
+```bash
+uv run python src/dashboard.py --page         # 문구, 색, 배치 수정 반영
+uv run --group web python tests/check_screen.py     # 화면 동작 점검
+uv run pytest
 ```
 
 ## 글꼴과 라이브러리

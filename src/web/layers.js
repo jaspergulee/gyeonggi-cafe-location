@@ -70,6 +70,7 @@ const get = name => ["get", name],
   whenOpen = (open, shut) => ["match", get("open"), 1, open, shut],
   onLeft = (left, right) => ["match", get("side"), "left", left, right];
 
+const TERRAIN = { source: "ground", exaggeration: 1.4 };
 const layer = (id, type, source, { from, filter, min, max, layout = {}, paint = {} }) => ({
   id,
   type,
@@ -288,7 +289,7 @@ function sceneStyle() {
       rings: { type: "geojson", data: collect([]) },
       marks: { type: "geojson", data: collect([]) },
     },
-    terrain: { source: "ground", exaggeration: 1.4 },
+    terrain: TERRAIN,
     sky: {
       "sky-color": "#a9d6ee",
       "horizon-color": "#f6f2e4",
@@ -301,6 +302,12 @@ function sceneStyle() {
       ...land(),
       ...water(),
       layer("photo", "raster", "photo", { layout: { visibility: "none" } }),
+      layer("footprint", "fill", "land", {
+        from: "building",
+        min: 13.2,
+        layout: { visibility: "none" },
+        paint: { "fill-color": "#f6ead6", "fill-outline-color": "#c9b594" },
+      }),
       ...ways(),
       score(),
       layer("ring", "line", "rings", {

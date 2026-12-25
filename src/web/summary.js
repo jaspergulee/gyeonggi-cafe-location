@@ -1,10 +1,11 @@
 /** 커피잔과 값의 목록 */
 const parts = (host, text) => host.replaceChildren(...text.split(" · ").map(s => make("span", s)));
-const cupRow = (id, name, note, rows) => {
+const cupRow = (id, name, sub, rows) => {
   const host = $(id),
     cap = make("figcaption", name),
     row = make("div", null, "shelf");
-  if (note) cap.append(make("small", note));
+  cap.append(info(name));
+  if (sub) cap.append(make("small", sub));
   rows.forEach(([share, value, label, sub]) => {
     const d = make("div"),
       t = make("div");
@@ -17,12 +18,9 @@ const cupRow = (id, name, note, rows) => {
 };
 
 function summary() {
-  const { models, survival, fresh, sparse, sizes, reused } = RESULTS,
-    [top, ...others] = survival.bands.map(b => percent(b.y5[0])),
-    [low, high] = others.sort(),
+  const { sparse } = RESULTS,
     period = `${RESULTS.from}~${YEAR}년 개업 ${RESULTS.n}곳`,
-    points = v => decimal(v) + "점",
-    within200m = reused + ((100 - reused) * fresh.food_200m) / 100;
+    points = v => decimal(v) + "점";
   $("#kpi").append(
     ...[
       [
@@ -30,7 +28,7 @@ function summary() {
         reused,
         percent(reused),
         "음식점 이력 부지 입점",
-        `200m 이내 ${percent(within200m)} · 도로변 전체 ${percent(fresh.road_food_200m)}`,
+        `200m 이내 ${percent(WITHIN_200M)} · 도로변 전체 ${percent(fresh.road_food_200m)}`,
       ],
       [
         "trust",
@@ -42,19 +40,22 @@ function summary() {
       [
         "after",
         survival.bands[0].y5[0],
-        top,
+        TOP_KEPT + "%",
         "상위 5% 입지 5년 유지율",
-        `그 외 ${low === high ? low : low.replace("%", "~") + high}`,
+        `그 외 ${KEPT}%`,
       ],
-    ].map(([view, share, value, name, note], i) => {
-      const a = make("a", null, "kpi");
-      a.href = "#" + view;
-      a.dataset.for = view;
-      a.style.setProperty("--i", i);
-      const small = make("small");
-      parts(small, note);
-      a.append(cup(share), make("b", value), make("strong", name), small);
-      return a;
+    ].map(([view, share, value, name, sub], i) => {
+      const box = make("div", null, "kpi"),
+        link = make("a", name),
+        head = make("strong"),
+        small = make("small");
+      box.dataset.for = view;
+      box.style.setProperty("--i", i);
+      link.href = "#" + view;
+      head.append(link, info(name));
+      parts(small, sub);
+      box.append(cup(share), make("b", value), head, small);
+      return box;
     }),
   );
 

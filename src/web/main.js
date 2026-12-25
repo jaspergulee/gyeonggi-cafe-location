@@ -18,9 +18,9 @@ function show(name, push = true) {
   (site ? $("#tray") : page).append($("#legend"));
   if (push && location.hash !== "#" + name) history.pushState(null, "", "#" + name);
   if (name !== before) {
-    cupBox.classList.remove("peek");
+    shut();
     scrollTo(0, 0);
-    if (!home()) cupMap?.easeTo({ center: HOME, zoom: overview(), duration: 500 });
+    rest(500);
   }
   resizeBox();
   level();
@@ -36,14 +36,16 @@ function choose(r) {
   document
     .querySelectorAll("#compare tbody tr")
     .forEach((row, i) => row.classList.toggle("on", PLACES[i] === r));
+  tag();
 }
 
-/** 지도에서 고른 위치 */
-function go(q) {
-  choose(analyze(q));
-  show("site");
-  pins();
+/** 지도에서 고른 위치. 분석 쪽에서는 표시만 하고 머무름 */
+function select(r) {
+  choose(r);
+  if (home()) show("site");
+  else if (view() !== "site") FIGURES.forEach(draw => draw());
 }
+const go = q => select(analyze(q));
 
 function search() {
   const box = $("#q");
@@ -72,7 +74,7 @@ function reset() {
   table();
   choose(null);
   show("map");
-  cupMap?.easeTo({ center: HOME, zoom: overview(), duration: 500 });
+  rest(500);
 }
 
 function resizeBox() {

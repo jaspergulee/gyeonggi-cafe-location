@@ -144,8 +144,7 @@ h1 a {
   transition: transform 0.7s var(--ease);
 }
 .plate,
-.hole,
-.grow {
+.hole {
   pointer-events: auto;
 }
 .plate,
@@ -211,32 +210,67 @@ h1 a {
     inset 9px 13px 26px #3b1c0a66,
     inset -3px -4px 9px #ffffff80;
 }
-.grow {
-  display: none;
-}
 
 body:not([data-view="map"]) #cup {
   transform: translate(-10px, calc(100vh - var(--top) - var(--D) - 18px)) scale(var(--mini));
 }
+/* 커진 잔의 테두리 아래 가운데가 #grow 자리 */
 body:not([data-view="map"]) #cup.peek {
-  transform: translate(-10px, calc(100vh - var(--top) - var(--D) - 18px)) scale(var(--peek));
+  transform: translate(-27px, calc(100vh - var(--top) - var(--D) - 31px)) scale(var(--peek));
   transition-duration: 0.28s;
 }
-body:not([data-view="map"]) .grow {
+#grow {
   position: absolute;
-  right: 0;
-  bottom: 6%;
+  z-index: 8;
+  left: calc(var(--m) + 156px);
+  top: calc(100vh - 64px);
   display: grid;
   place-items: center;
-  width: calc(34px * var(--k, 1));
-  height: calc(34px * var(--k, 1));
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--ink);
   color: #fff;
-  box-shadow: 0 calc(3px * var(--k)) calc(8px * var(--k)) #0004;
+  box-shadow: 0 3px 8px #0004;
 }
-.grow svg {
+#grow:hover {
+  background: var(--hot);
+}
+#grow svg {
   width: 50%;
+}
+[data-view="map"] #grow {
+  display: none;
+}
+#spot {
+  position: fixed;
+  z-index: 9;
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  line-height: 34px;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px #0006;
+}
+#spot[hidden] {
+  display: none;
+}
+#spot b {
+  padding: 0 11px;
+  font-weight: 700;
+}
+#spot button {
+  padding: 0 13px;
+  background: var(--hot);
+  font-weight: 700;
+}
+#spot button:hover {
+  background: #b8350a;
 }
 
 /* 주문서와 점수표 */
@@ -376,7 +410,6 @@ body:not(.ready) .cup .fill {
   width: calc(var(--rw) / 3 - 14px);
   display: flex;
   flex-direction: column;
-  text-decoration: none;
   transition:
     left 0.7s var(--ease),
     top 0.7s var(--ease),
@@ -389,8 +422,20 @@ body:not(.ready) .cup .fill {
   transition: translate 0.25s;
   filter: drop-shadow(0 10px 12px rgba(var(--drop), 0.34));
 }
-a.kpi:hover .cup {
+.kpi:has(a:hover) .cup {
   translate: 0 -5px;
+}
+.kpi a {
+  text-decoration: none;
+}
+.kpi a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kpi .info {
+  z-index: 1;
+  pointer-events: auto;
 }
 .kpi b {
   font:
@@ -424,18 +469,18 @@ a.kpi:hover .cup {
   gap: 4px;
   font-size: 13.5px;
 }
-#legend > span {
+#legend > div {
   color: var(--mist);
   margin-right: 8px;
 }
-#legend button {
+#legend button:not(.info) {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
   border-radius: 4px;
 }
-#legend button:hover {
+#legend button:not(.info):hover {
   background: #ffffff22;
 }
 #legend i {
@@ -507,8 +552,10 @@ main > section {
 .tools {
   position: absolute;
   left: 14px;
+  right: 66px;
   top: 14px;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .seg {
@@ -562,10 +609,10 @@ main > section {
 .listed #tray #legend {
   padding-left: 6px;
 }
-#tray #legend > span {
+#tray #legend > div {
   color: var(--ink2);
 }
-#tray #legend button:hover {
+#tray #legend button:not(.info):hover {
   background: var(--milk);
 }
 .maplibregl-map {
@@ -1081,6 +1128,38 @@ body:not([data-view="map"]) #foot {
 #cupmap .maplibregl-canvas-container.maplibregl-interactive {
   cursor: pointer;
 }
+#cupmap .maplibregl-canvas-container.maplibregl-interactive:active {
+  cursor: grabbing;
+}
+.info {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin-left: 7px;
+  padding: 0;
+  vertical-align: 2px;
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--ink);
+  font:
+    800 12px/1 Body,
+    sans-serif;
+}
+.info::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+:is(.kpi, body > #legend) .info {
+  background: #ffffff2e;
+  color: var(--cream);
+}
+.info:is(:hover, :focus-visible) {
+  background: var(--ink);
+  color: #fff;
+}
 #tip {
   position: fixed;
   z-index: 20;
@@ -1093,6 +1172,23 @@ body:not([data-view="map"]) #foot {
   color: #fff;
   font-size: 13.5px;
   line-height: 1.5;
+}
+#tip.guide {
+  max-width: min(384px, calc(100vw - 16px));
+  padding: 16px 20px 18px;
+  border-radius: 6px;
+  background: #1f1813;
+  color: #efe6da;
+  font-size: 14.5px;
+  line-height: 1.7;
+  box-shadow: 0 14px 34px #0007;
+}
+#tip.guide p + p {
+  margin-top: 9px;
+}
+#tip.guide p:first-child {
+  color: #fff;
+  font-weight: 700;
 }
 
 @media (min-width: 1000px) {
@@ -1109,15 +1205,15 @@ body:not([data-view="map"]) #foot {
     gap: 0 1px;
     max-width: calc(var(--D) + 58px);
   }
-  [data-view="map"] #legend button {
+  [data-view="map"] #legend button:not(.info) {
     padding: 5px 7px;
   }
-  [data-view="map"] #legend > span {
+  [data-view="map"] #legend > div {
     width: 100%;
     margin-left: 8px;
     font-size: 13px;
   }
-  #tray #legend > span {
+  #tray #legend > div span {
     display: none;
   }
   #compare :is(th, td):is(:nth-child(3), :nth-child(8)) {
@@ -1191,7 +1287,7 @@ body:not([data-view="map"]) #foot {
     gap: 2px;
     margin: -4px -6px 0;
   }
-  #legend > span {
+  #legend > div {
     width: 100%;
     margin: 0 6px;
   }
@@ -1210,6 +1306,9 @@ body:not([data-view="map"]) #foot {
     gap: 14px;
   }
   .kpi {
+    position: relative;
+    left: 0;
+    top: 0;
     width: auto;
     transition: none;
   }
@@ -1244,6 +1343,12 @@ body:not([data-view="map"]) #foot {
   }
   body:not([data-view="map"]) #cup.peek {
     transform: scale(var(--peek));
+  }
+  #grow {
+    position: fixed;
+    left: 70px;
+    top: auto;
+    bottom: 14px;
   }
   body:is([data-view="why"], [data-view="trust"], [data-view="after"]) :is(#slip, #legend) {
     display: none;
@@ -1307,6 +1412,8 @@ body:not([data-view="map"]) #foot {
   [data-view="why"] .kpi[data-for="why"],
   [data-view="trust"] .kpi[data-for="trust"],
   [data-view="after"] .kpi[data-for="after"] {
+    left: 0;
+    top: 0;
     display: grid;
     grid-template-columns: 104px 1fr;
     column-gap: 18px;

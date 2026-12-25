@@ -32,6 +32,7 @@ const txt = (g, x, y, s, a = {}) => {
 const tip = $("#tip"),
   hush = () => (tip.style.display = "none"),
   say = (e, rows) => {
+    tip.className = "";
     tip.replaceChildren(
       ...rows.map(([b, s]) => {
         const d = make("div");
@@ -51,11 +52,12 @@ const tip = $("#tip"),
 const FIGURES = [];
 
 /** 창 크기에 맞춰 다시 그리는 도표 */
-function figure(id, name, note, height, draw) {
+function figure(id, name, sub, height, draw) {
   const host = $(id),
     cap = make("figcaption", name),
     box = make("div", null, "plot");
-  if (note) cap.append(make("small", note));
+  cap.append(info(name));
+  if (sub) cap.append(make("small", sub));
   host.replaceChildren(cap, box);
   const go = () => {
     const W = Math.max(box.clientWidth, 240),

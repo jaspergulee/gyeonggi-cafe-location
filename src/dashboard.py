@@ -1,11 +1,13 @@
 """단일 HTML 대시보드 생성
 
 uv run python src/dashboard.py
+uv run python src/dashboard.py --page  # 글, 색, 배치만 바꿨을 때: 다시 계산하지 않음
 """
 
 import base64
 import json
 import re
+import sys
 
 import numpy as np
 
@@ -20,8 +22,8 @@ from stats import percentile
 PAGE = ROOT / "index.html"
 SOURCE = ROOT / "src"
 SCRIPTS = [
-    "data", "analyze", "address", "charts", "cup", "layers", "maps", "panel", "summary",
-    "cupmap", "scene", "main",
+    "data", "analyze", "address", "charts", "notes", "cup", "layers", "maps", "panel",
+    "summary", "cupmap", "scene", "main",
 ]  # fmt: skip
 TYPES = {".webp": "image/webp", ".woff2": "font/woff2"}
 RESOLUTION = 2.5  # 좌표 저장 단위 (m)
@@ -121,6 +123,13 @@ def art() -> dict:
     return {key: embed(name) for key, name in files.items()} | tables
 
 
+def notes(text: str) -> dict[str, list[str]]:
+    """제목별 설명 문단"""
+    _, *parts = re.split(r"^## (.+)$", text, flags=re.MULTILINE)
+    paragraphs = lambda body: [" ".join(p.split()) for p in re.split(r"\n\s*\n", body) if p.strip()]
+    return {title.strip(): paragraphs(body) for title, body in zip(parts[::2], parts[1::2])}
+
+
 def assemble(data: dict) -> str:
     read = lambda name: (SOURCE / name).read_text(encoding="utf-8")
     pack = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
@@ -131,6 +140,7 @@ def assemble(data: dict) -> str:
         "__STYLE__": style,
         "__SCRIPT__": "\n".join(read(f"web/{name}.js") for name in SCRIPTS),
         "__ART__": pack(art()),
+        "__NOTES__": pack(notes(read("web/notes.md"))),
         "__DATA__": pack(data),
     }
     page = read("web/page.html")
@@ -139,9 +149,9 @@ def assemble(data: dict) -> str:
     return page
 
 
-def main() -> None:
+def calculate() -> dict:
     panel, spots, model = load()
-    data = {
+    return {
         "road": road_data(spots, percentile(model.fit().score())),
         "cafes": cafe_data(panel),
         "apt": apartment_data(spots),
@@ -149,6 +159,16 @@ def main() -> None:
         "places": address_data(),
         "res": json.loads((OUT / "results.json").read_text(encoding="utf-8")),
     }
+
+
+def embedded() -> dict:
+    """만들어 둔 화면에 들어 있는 계산 결과"""
+    text = PAGE.read_text(encoding="utf-8").split("const DATA = ", 1)[1]
+    return json.JSONDecoder().raw_decode(text)[0]
+
+
+def main() -> None:
+    data = embedded() if "--page" in sys.argv else calculate()
     PAGE.write_text(assemble(data), encoding="utf-8")
     print(f"{PAGE.name} {PAGE.stat().st_size / 1e6:.1f}MB")
 

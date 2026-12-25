@@ -1,10 +1,22 @@
 /* 선택한 위치의 3D 주변 지도 */
-const RANGES = { far: { zoom: 11, pitch: 61 }, near: { zoom: 14.8, pitch: 58 } },
+const CAMERA = {
+    solid: {
+      far: { zoom: 11, pitch: 61, bearing: -18 },
+      near: { zoom: 14.8, pitch: 58, bearing: -18 },
+    },
+    plane: {
+      far: { zoom: 10.5, pitch: 0, bearing: 0 },
+      near: { zoom: 15, pitch: 0, bearing: 0 },
+    },
+  },
+  STEEPEST = 72,
   NEAREST = { far: 2200, near: 500 }, // 이보다 가까운 랜드마크는 깃발과 겹쳐 생략 (m)
   [LABEL_WIDTH, LABEL_TOP] = [110, 58], // 랜드마크 지점에서 이름표 끝까지 (px)
   PINS = [];
 let scene = null,
   range = "far",
+  tilt = "solid",
+  photo = false,
   marks = [],
   flags = [],
   cafesShown = true;
@@ -16,12 +28,12 @@ function openScene() {
     try {
       scene = createMap("scene", true, {
         center: [SELECTED.lon, SELECTED.lat],
-        zoom: RANGES[range].zoom - 1.6,
+        zoom: CAMERA[tilt][range].zoom - 1.6,
         pitch: 30,
         bearing: -50,
         minZoom: 8.5,
         maxZoom: 17.5,
-        maxPitch: 72,
+        maxPitch: STEEPEST,
         maxBounds: [
           [125.6, 36.2],
           [128.6, 39],
@@ -61,18 +73,58 @@ function focus(r) {
     scene.getSource("marks").setData(collect([...marks, ...flags]));
     scene.getSource("rings").setData(collect(rings));
   });
-  scene.flyTo({ center: [r.lon, r.lat], ...RANGES[range], bearing: -18, duration: 1700 });
+  scene.flyTo({ center: [r.lon, r.lat], ...CAMERA[tilt][range], duration: 1700 });
 }
 
-/** 오른쪽 끝이나 단추에 걸리는 이름표는 왼쪽에 배치, 단추 뒤의 랜드마크는 숨김 */
+/** 지도와 위성, 입체와 평면에 맞는 층 표시 */
+const dress = () =>
+  styled(scene, () => {
+    const show = (on, ...ids) =>
+      ids.forEach(id => scene.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
+    show(photo, "photo");
+    show(!photo, "edge", "road", "stream", "hills", "street");
+    show(!photo && tilt === "solid", "building");
+    show(!photo && tilt === "plane", "footprint");
+  });
+
+/** 입체와 평면 전환. 보던 자리는 그대로 */
+function lay(next) {
+  const { zoom, ...angle } = CAMERA[next][range],
+    closer = zoom - CAMERA[tilt][range].zoom;
+  tilt = next;
+  dress();
+  if (tilt === "solid") {
+    scene.setMaxPitch(STEEPEST);
+    scene.setTerrain(TERRAIN);
+  }
+  scene.easeTo({ ...angle, zoom: scene.getZoom() + closer, duration: 900 });
+  scene.once("moveend", () => {
+    if (tilt !== "plane") return;
+    scene.setTerrain(null);
+    scene.setMaxPitch(0);
+  });
+}
+
+/** 이름표의 방향: 오른쪽 우선, 지도 끝이나 다른 표시에 걸리면 왼쪽. 단추 뒤의 랜드마크는 숨김 */
 function turnLabels() {
   const map = $("#scene").getBoundingClientRect(),
     turn = $("#turn").getBoundingClientRect(),
-    sides = marks.map(q => {
-      const { x, y } = scene.project(q.geometry.coordinates),
-        edge = (map.top + y - LABEL_TOP < turn.bottom ? turn.left : map.right) - map.left;
-      if (x < edge - LABEL_WIDTH || x > map.width) return "right";
-      return x < edge ? "left" : "hidden";
+    at = q => scene.project(q.geometry.coordinates),
+    spots = marks.map(at),
+    boxes = [
+      ...spots.map(({ x, y }) => [x - 15, y - 58, x + 15, y - 30]),
+      ...flags.map(at).map(({ x, y }) => [x - 75, y - 98, x + 75, y - 64]),
+    ],
+    hits = ([a, b, c, d], own) =>
+      boxes.some(([e, f, g, h], k) => k !== own && a < g && e < c && b < h && f < d),
+    sides = spots.map(({ x, y }, k) => {
+      const edge = (map.top + y - LABEL_TOP < turn.bottom ? turn.left : map.right) - map.left;
+      if (x > map.width) return "right";
+      if (x >= edge) return "hidden";
+      if (x >= edge - LABEL_WIDTH) return "left";
+      const label = [x + 16, y - LABEL_TOP, x + LABEL_WIDTH, y - 30],
+        mirrored = [x - LABEL_WIDTH, y - LABEL_TOP, x - 16, y - 30];
+      return x > LABEL_WIDTH && hits(label, k) && !hits(mirrored, k) ? "left" : "right";
     });
   if (marks.every((q, k) => q.properties.side === sides[k])) return;
   marks.forEach((q, k) => (q.properties.side = sides[k]));
@@ -96,8 +148,7 @@ function pins() {
       if (solid) e.append(make("span", r === SELECTED ? short(r) : ""));
       e.onclick = event => {
         event.stopPropagation();
-        choose(r);
-        show("site");
+        select(r);
       };
       const marker = new maplibregl.Marker({
         element: e,
@@ -168,12 +219,11 @@ function controls() {
     focus(SELECTED);
   });
   pick("#base", b => {
-    const photo = b.dataset.base === "photo";
-    scene.setLayoutProperty("photo", "visibility", photo ? "visible" : "none");
-    for (const id of ["edge", "road", "stream", "building", "hills", "street"])
-      scene.setLayoutProperty(id, "visibility", photo ? "none" : "visible");
+    photo = b.dataset.base === "photo";
+    dress();
   });
-  $(".grow").innerHTML = icon("M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
+  pick("#tilt", b => lay(b.dataset.tilt));
+  back.innerHTML = icon("M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
 }
 
 /** 점수 구간과 대형카페 표시 선택 */
@@ -182,7 +232,9 @@ function legend() {
     bands = [];
   const mark = () =>
     bands.forEach(([b, from]) => b.setAttribute("aria-pressed", from >= MIN_SCORE));
-  box.append(make("span", "평균 대비 개업 비율"));
+  const name = make("div");
+  name.append(make("span", "평균 대비 개업 비율"), info("평균 대비 개업 비율"));
+  box.append(name);
   BANDS.slice(0, COLORS.length).forEach(({ from, label, lift }, i) => {
     const b = make("button"),
       dot = make("i");

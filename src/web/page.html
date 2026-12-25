@@ -56,6 +56,10 @@
               <button data-base="map" class="on" aria-pressed="true">지도</button>
               <button data-base="photo" aria-pressed="false">위성</button>
             </div>
+            <div class="seg" id="tilt" role="group" aria-label="지도 각도">
+              <button data-tilt="solid" class="on" aria-pressed="true">입체</button>
+              <button data-tilt="plane" aria-pressed="false">평면</button>
+            </div>
           </div>
           <div class="turn" id="turn" role="group" aria-label="지도 조작"></div>
         </div>
@@ -96,8 +100,9 @@
     <div class="plate"></div>
     <div class="hole"><div id="cupmap"></div></div>
     <div class="glaze"></div>
-    <a class="grow" href="#map" aria-label="지도 크게 보기" title="지도 크게 보기"></a>
   </div>
+  <a id="grow" href="#map" aria-label="지도 크게 보기" title="지도 크게 보기"></a>
+  <div id="spot" hidden><b></b><button type="button">자세히 보기</button></div>
 
   <div id="legend" role="group" aria-label="점수 구간"></div>
 
@@ -105,11 +110,12 @@
     <p><b>자료</b> 행정안전부 지방행정 인허가 · 소상공인시장진흥공단 상가정보 · 국토교통부 건축물대장 · 문화체육관광부 관광지 입장객통계 · OpenStreetMap · Copernicus DEM</p>
     <p><b>지도</b> OpenFreeMap · © OpenMapTiles · © OpenStreetMap 기여자 · 고도 Mapzen</p>
   </footer>
-  <div id="tip"></div>
+  <div id="tip" role="tooltip"></div>
 
   <script>
 const DATA = __DATA__;
 const ART = __ART__;
+const NOTES = __NOTES__;
 __SCRIPT__
   </script>
 </body>
