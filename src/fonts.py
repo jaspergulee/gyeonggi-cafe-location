@@ -1,4 +1,4 @@
-"""화면과 지도에 쓰는 글자만 담은 글꼴
+"""자주 쓰는 한글과 지도에 나오는 글자만 담은 글꼴
 
 uv run --group web python src/fonts.py
 """
@@ -13,9 +13,11 @@ from fontTools import subset
 
 from address import tables
 from backdrop import ASSETS
-from config import DATA, ROOT
+from config import DATA
 
-BASIC = "".join(map(chr, range(32, 127))) + "·–—‘’“”…×°㎡→←↑↓≥≤±"
+BASIC = "".join(map(chr, range(32, 127))) + "·–—‘’“”…×°㎡©→←↑↓≥≤±"
+SYLLABLES = map(chr, range(ord("가"), ord("힣") + 1))
+HANGUL = "".join(c for c in SYLLABLES if len(c.encode("euc_kr")) == 2)  # KS X 1001 2,350자
 
 
 def map_names() -> str:
@@ -24,13 +26,6 @@ def map_names() -> str:
     roads = gpd.read_parquet(DATA / "osm" / "roads.parquet", columns=["name", "geometry"])["name"]
     count = Counter("".join([*names.dropna().unique(), *roads.dropna().unique()]))
     return "".join(c for c, n in count.items() if n > 1 and re.match(r"[가-힣]", c))
-
-
-def page_text() -> str:
-    web = ROOT / "src" / "web"
-    files = [*web.glob("*.html"), *web.glob("*.js"), *web.glob("*.css")]
-    text = "".join(p.read_text(encoding="utf-8") for p in files)
-    return "".join(set(re.findall(r"[가-힣]", text)))
 
 
 def address_text() -> str:
@@ -54,9 +49,8 @@ def main() -> None:
     marks = json.dumps(
         [json.loads(p.read_text(encoding="utf-8")) for p in marks], ensure_ascii=False
     )
-    page = BASIC + page_text()
-    save("body.woff2", "body.woff2", page + marks + address_text() + map_names())
-    save("title.ttf", "title.woff2", page)
+    save("body.woff2", "body.woff2", BASIC + HANGUL + marks + address_text() + map_names())
+    save("title.ttf", "title.woff2", BASIC + HANGUL)
 
 
 if __name__ == "__main__":
