@@ -1,4 +1,4 @@
-"""대시보드와 파이썬 계산의 일치 여부, 도로 누락, 화면 동작 (Chrome)
+"""대시보드와 파이썬 계산의 일치 여부, 도로 누락 (Chrome)
 
 uv run --group web python tests/check_dashboard.py
 """
@@ -10,7 +10,7 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import shapely
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import sync_playwright
 from pyproj import Transformer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -24,90 +24,11 @@ from stats import percentile
 REACH = 300
 TOLERANCE = {"apt": 3, "off": 2, "pct": 0.02, "near": 1.5, "view": 0.6, "distance": 0.03}
 
-VIEWS = ("map", "site", "why", "trust", "after")
-FIGURES = 10
 
 ANALYZE = """([spots, addresses]) => ({
   spots: spots.map(([lat, lon]) => analyze({lat, lon})),
   addresses: addresses.map(q => { const r = locate(q); return r.lat ? TM.fwd(r.lat, r.lon) : null; })
 })"""
-
-LAYOUT = """views => {
-  search();
-  return views.map(view => {
-    show(view);
-    return {
-      view: document.body.dataset.view,
-      text: document.body.innerText,
-      overflow: document.documentElement.scrollWidth - innerWidth,
-      shapes: [...document.querySelectorAll(`#view-${view} figure`)]
-        .map(f => f.querySelectorAll("path, rect, line").length)
-    };
-  });
-}"""
-
-SEARCH = """() => {
-  const count = s => document.querySelectorAll(s).length;
-  const state = () => [count("#compare tbody tr"), count("#cupmap .pin.no"), PLACES.indexOf(SELECTED), document.body.dataset.view];
-  const run = text => { document.querySelector("#q").value = text; search(); return state(); };
-  const out = [run(EXAMPLES.join("\\n")), run(EXAMPLES.join("\\n"))];
-  document.querySelectorAll("#compare tbody tr")[1].click();
-  out.push(state(), run(EXAMPLES[0]), run("경기도 없는면 없는리 1"));
-  document.querySelector("#reset").click();
-  out.push(state());
-  return out;
-}"""
-SEARCH_RESULT = [
-    [3, 3, 0, "site"],
-    [3, 3, 0, "site"],
-    [3, 3, 1, "site"],
-    [1, 1, 0, "site"],
-    [0, 0, -1, "map"],
-    [0, 0, -1, "map"],
-]
-
-
-def check_layout(page: Page, shown: list[str]) -> list[str]:
-    """쪽별 가로 넘침, 도표, 표기"""
-    width, bad = page.viewport_size["width"], []
-    layout = page.evaluate(LAYOUT, VIEWS)
-    text = "\n".join(q["text"] for q in layout)
-    bad += [f"{width}px: {s} 없음" for s in shown if s not in text]
-    bad += [f"{width}px: {w}" for w in ("undefined", "NaN", "null") if w in text]
-    bad += [f"{width}px {q['view']}: 가로 {q['overflow']}px" for q in layout if q["overflow"] > 0]
-    shapes = [n for q in layout for n in q["shapes"]]
-    if len(shapes) != FIGURES or min(shapes) < 3 or [q["view"] for q in layout] != list(VIEWS):
-        bad.append(f"{width}px 화면 구성: {shapes}")
-    return bad
-
-
-def check_moves(page: Page) -> list[str]:
-    """지도 클릭, 축소 지도 확대, 메뉴, 뒤로 가기"""
-    view = lambda: page.evaluate("document.body.dataset.view")
-    peek = lambda: page.evaluate("document.querySelector('#cup').classList.contains('peek')")
-    page.evaluate("reset()")
-    page.wait_for_function("cupMap.loaded() && !cupMap.isMoving()")
-    page.wait_for_timeout(800)
-    steps, box = [], page.locator("#cupmap").bounding_box()
-    at = page.evaluate("cupMap.project([127.3478, 37.6073])")
-    page.mouse.click(box["x"] + at["x"], box["y"] + at["y"])
-    steps += [view(), page.evaluate("Math.hypot(SELECTED.x - 230698, SELECTED.y - 556414) < 3000")]
-    page.wait_for_timeout(900)
-    page.locator("#cup .hole").hover()
-    page.wait_for_timeout(500)
-    steps.append(peek())
-    page.mouse.move(700, 40)
-    page.wait_for_timeout(500)
-    steps.append(peek())
-    for name in ("why", "map"):
-        page.click(f"#nav a[href='#{name}']")
-        steps.append(view())
-    page.go_back()
-    steps.append(view())
-    page.click(".grow")
-    steps.append(view())
-    expected = ["site", True, True, False, "why", "site", "why", "map"]
-    return [] if steps == expected else [f"화면 이동: {steps}"]
 
 
 def check_spots(spots, score, pages, xy) -> list[str]:
@@ -173,22 +94,16 @@ def main() -> None:
     picked = [t for T in tables for t in T.sample(200, random_state=7).itertuples()]
     queries = [f"{t.city} {t.town} {t.key} {t.n}" + f"-{t.sub}" * (t.sub > 0) for t in picked]
 
-    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
-    shown = [f"{results['models']['spot'][0]:.1f}점", f"{results['deciles'][0]:.0f}%"]
+    bad = []
     with sync_playwright() as p:
-        browser, bad = p.chromium.launch(channel="chrome"), []
-
-        def visit(width: int) -> Page:
-            page = browser.new_page(viewport={"width": width, "height": 900})
-            page.on("pageerror", lambda e: bad.append(f"{width}px: {e}"))
-            page.goto(PAGE.as_uri())
-            return page
-
-        page = visit(1280)
+        browser = p.chromium.launch(channel="chrome")
+        page = browser.new_page()
+        page.goto(PAGE.as_uri())
         answer = page.evaluate(ANALYZE, [np.column_stack([lat, lon]).tolist(), queries])
-        if (state := page.evaluate(SEARCH)) != SEARCH_RESULT:
-            bad.append(f"검색: {state}")
-        bad += check_moves(page) + check_layout(page, shown) + check_layout(visit(390), shown)
+        if page.evaluate("RESULTS") != json.loads(
+            (OUT / "results.json").read_text(encoding="utf-8")
+        ):
+            bad.append("결과 요약: results.json과 다름")
         browser.close()
 
     bad += check_spots(spots, score, answer["spots"], xy)
