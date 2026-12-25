@@ -89,6 +89,7 @@ def check_moves(page: Page) -> list[str]:
     at = page.evaluate("cupMap.project([127.3478, 37.6073])")
     page.mouse.click(box["x"] + at["x"], box["y"] + at["y"])
     steps += [view(), page.evaluate("Math.hypot(SELECTED.x - 230698, SELECTED.y - 556414) < 3000")]
+    steps.append(page.locator("#scene .pin.flag.on").count())
     page.wait_for_timeout(900)
     page.locator("#cup .hole").hover()
     page.wait_for_timeout(500)
@@ -103,7 +104,7 @@ def check_moves(page: Page) -> list[str]:
     steps.append(view())
     page.click("#grow")
     steps.append(view())
-    expected = ["site", True, True, False, "why", "site", "why", "map"]
+    expected = ["site", True, 1, True, False, "why", "site", "why", "map"]
     return [] if steps == expected else [f"화면 이동: {steps}"]
 
 
@@ -190,7 +191,7 @@ def main() -> None:
             return page
 
         page = visit(1280)
-        for check in (check_search, check_moves, check_minimap, check_tilt, check_notes):
+        for check in (check_moves, check_search, check_minimap, check_tilt, check_notes):
             bad += check(page)
         bad += check_layout(page) + check_layout(visit(390))
         browser.close()

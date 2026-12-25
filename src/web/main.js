@@ -62,7 +62,6 @@ function search() {
   table();
   choose(PLACES[0] ?? null);
   show(PLACES.length ? "site" : "map");
-  pins();
   const far = bad[0]?.far;
   if (far && !good.length) cupMap?.flyTo({ center: [far.lon, far.lat], zoom: 12 });
 }

@@ -47,6 +47,7 @@ function openScene() {
     scene.on("click", e => go({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
     scene.on("moveend", turnLabels);
     styled(scene, () => showCafes(cafesShown));
+    pins();
   }
   scene.resize();
   focus(SELECTED);
