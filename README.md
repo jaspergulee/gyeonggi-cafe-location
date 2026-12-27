@@ -2,7 +2,7 @@
 
 읍·면 도로변 51만 지점의 대형카페 개업 가능성 평가
 
-**[대시보드](https://GITHUB_ID.github.io/gyeonggi-cafe-location/)** | [분석 노트북](analysis.ipynb)
+**[대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location/)** | [분석 노트북](analysis.ipynb)
 
 ![첫 화면](docs/cover.webp)
 
@@ -106,6 +106,10 @@ uv run python src/dashboard.py --page         # 문구, 색, 배치 수정 반�
 uv run --group web python tests/check_screen.py     # 화면 동작 점검
 uv run pytest
 ```
+
+## AI 도구
+
+Claude Opus 5.6 (Anthropic): 코드와 문서 작성
 
 ## 글꼴과 라이브러리
 
