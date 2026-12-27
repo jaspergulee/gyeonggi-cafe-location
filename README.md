@@ -25,7 +25,7 @@
 
 - 주소, 좌표, 지도 클릭 기반 입지 점수 조회
 - 입체·평면 주변 지도: 지명, 산, 호수, 역, 나들목, 관광지와의 거리
-- 도로변 점수와 대형카페 위치의 확대, 위성 사진 비교
+- 도로변 점수와 대형카페 위치의 확대
 - 최대 20곳 동시 비교, 핀 이동 시 즉시 재계산
 - 요인별 순위와 반경 3km 대형카페 현황
 - 축소 지도의 확대와 이동, 분석 도표에 선택 위치 표시
@@ -54,7 +54,7 @@
 | 표고 | [Copernicus DEM 30m](https://registry.opendata.aws/copernicus-dem/) | `data/dem/` |
 | 주요관광지점 입장객통계 | [문화체육관광부](https://know.tour.go.kr) | `data/tourism/` |
 
-화면 지도: [OpenFreeMap](https://openfreemap.org), [Mapzen 고도 타일](https://registry.opendata.aws/terrain-tiles/), Esri World Imagery
+화면 지도: [OpenFreeMap](https://openfreemap.org), [Mapzen 고도 타일](https://registry.opendata.aws/terrain-tiles/)
 
 원자료와 상호가 포함된 판별용 라벨(`data/labels/`)은 저장소에서 제외
 

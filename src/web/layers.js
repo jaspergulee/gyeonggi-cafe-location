@@ -270,22 +270,13 @@ function cupStyle() {
   };
 }
 
-/** 3D 주변 지도: 지형, 건물, 위성 사진, 랜드마크 */
+/** 3D 주변 지도: 지형, 건물, 랜드마크 */
 function sceneStyle() {
   return {
     version: 8,
     sources: {
       ...sources(),
       ground: elevation(),
-      photo: {
-        type: "raster",
-        tiles: [
-          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        ],
-        tileSize: 256,
-        maxzoom: 18,
-        attribution: "사진 © Esri, Maxar, Earthstar Geographics",
-      },
       rings: { type: "geojson", data: collect([]) },
       marks: { type: "geojson", data: collect([]) },
     },
@@ -301,7 +292,6 @@ function sceneStyle() {
     layers: [
       ...land(),
       ...water(),
-      layer("photo", "raster", "photo", { layout: { visibility: "none" } }),
       layer("footprint", "fill", "land", {
         from: "building",
         min: 13.2,

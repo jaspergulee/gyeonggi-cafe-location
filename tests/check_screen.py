@@ -139,6 +139,7 @@ def check_minimap(page: Page) -> list[str]:
     steps.append(state())
     hover()
     page.mouse.wheel(0, -900)
+    page.wait_for_timeout(100)  # 확대가 진행되는 도중
     page.click("#grow")
     page.wait_for_timeout(700)
     steps.append(state())

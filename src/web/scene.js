@@ -16,7 +16,6 @@ const CAMERA = {
 let scene = null,
   range = "far",
   tilt = "solid",
-  photo = false,
   marks = [],
   flags = [],
   cafesShown = true;
@@ -77,15 +76,13 @@ function focus(r) {
   scene.flyTo({ center: [r.lon, r.lat], ...CAMERA[tilt][range], duration: 1700 });
 }
 
-/** 지도와 위성, 입체와 평면에 맞는 층 표시 */
+/** 입체와 평면에 맞는 층 표시 */
 const dress = () =>
   styled(scene, () => {
     const show = (on, ...ids) =>
       ids.forEach(id => scene.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
-    show(photo, "photo");
-    show(!photo, "edge", "road", "stream", "hills", "street");
-    show(!photo && tilt === "solid", "building");
-    show(!photo && tilt === "plane", "footprint");
+    show(tilt === "solid", "building");
+    show(tilt === "plane", "footprint");
   });
 
 /** 입체와 평면 전환. 보던 자리는 그대로 */
@@ -218,10 +215,6 @@ function controls() {
   pick("#range", b => {
     range = b.dataset.range;
     focus(SELECTED);
-  });
-  pick("#base", b => {
-    photo = b.dataset.base === "photo";
-    dress();
   });
   pick("#tilt", b => lay(b.dataset.tilt));
   back.innerHTML = icon("M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
