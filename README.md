@@ -107,7 +107,7 @@ uv run --group web python tests/check_screen.py     # 화면 동작 점검
 uv run pytest
 ```
 
-## AI 도구
+## AI
 
 Claude Opus 5.6 (Anthropic): 코드와 문서 작성
 
