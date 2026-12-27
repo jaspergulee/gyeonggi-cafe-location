@@ -2,7 +2,7 @@
 
 읍·면 도로변 51만 지점의 대형카페 개업 가능성 평가
 
-**[대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location/)** | [분석 노트북](analysis.ipynb)
+**[대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/)** | [분석 노트북](analysis.ipynb)
 
 ![첫 화면](docs/cover.webp)
 
