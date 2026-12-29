@@ -4,7 +4,7 @@
 
 Where do large cafes open in the countryside of Gyeonggi, Korea? A conditional logit model scores 510,000 roadside points with four factors. Tested year by year on 380 openings (2021 to 2026), the top 10% of points holds 58% of them.
 
-**[대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/)** | [분석 노트북](analysis.ipynb)
+### [대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/) · [분석 노트북](analysis.ipynb)
 
 [![대시보드: 주소 검색, 입체 지도, 분석 도표](docs/demo.webp)](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/)
 
