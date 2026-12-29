@@ -1,14 +1,13 @@
-const LABEL = {
-    food: "음식점 이력",
-    cafe: "카페 이력",
-    road: "주요 도로",
-    view: "수변 조망",
-  },
-  PLACES = [];
+const PLACES = [];
 let SELECTED = null;
 const selection = () => [...new Set([...PLACES, SELECTED])].filter(Boolean);
-const title = r => r.name || r.where || "선택 위치",
-  short = r => title(r).split(" ").slice(-2).join(" ");
+const named = (r, parts) => {
+  const name = r.name || r.where;
+  return name ? addressName(name.split(" ").slice(-parts).join(" ")) : word("unnamed");
+};
+const title = r => named(r, Infinity),
+  // on a flag: 남종면 분원리 or 분원리 65, in English Bunwon-ri or 65 Bunwon-ri
+  short = r => named(r, 2).split(", ")[0];
 const facts = rows => {
   const d = make("dl");
   rows.forEach(([k, v]) => {
@@ -29,7 +28,7 @@ const block = (name, ...nodes) => {
   return d;
 };
 
-/** 선택 위치의 점수표 */
+/** Score sheet of the chosen place */
 function panel(r) {
   const p = $("#panel"),
     top = make("div", null, "where");
@@ -37,7 +36,7 @@ function panel(r) {
   if (!r) return;
   top.append(make("b", title(r)));
   if (!PLACES.includes(r)) {
-    const b = make("button", "비교 추가");
+    const b = make("button", word("compare"));
     b.onclick = () => {
       PLACES.push(r);
       table();
@@ -48,60 +47,62 @@ function panel(r) {
   p.append(top);
   const ok = r.kind === "ok";
   const score = make("div", null, "score");
-  score.append(make("span", ok ? rankText(r.pct) : "점수 없음"));
+  score.append(make("span", ok ? rankText(r.pct) : word("no_score")));
   if (ok) score.append(cup(r.pct, 60, "ink"));
   const basis = make(
     "p",
-    ok
-      ? `경기 교외 도로변 ${integer(POINTS / 1e4)}만 지점 기준`
-      : { walk: "아파트 도보 상권", far: `도로 ${REACH}m 밖`, out: "분석 범위 밖" }[r.kind],
+    ok ? word("among", POINT_COUNT) : word(r.kind, { m: distance(REACH) }),
     "note",
   );
   p.append(score, basis);
   if (ok) {
-    basis.append(info("점수"));
+    basis.append(info(word("score")));
     const row = make("div", null, "cups");
     [
       ...r.feat.map(q => [q.k, q.rank, distance(q.m)]),
-      ["view", r.view, r.view == null ? "조망 없음" : ""],
+      ["view", r.view, r.view == null ? word("no_view") : ""],
     ].forEach(([k, rank, m]) => {
       const d = make("div");
       d.append(
         cup(rank ?? 0, 46, "ink"),
         make("b", rank == null ? "–" : rankText(rank)),
-        make("span", LABEL[k]),
+        make("span", word(k)),
         make("small", m),
       );
       row.append(d);
     });
     p.append(
-      block("입지 요인", row),
+      block(word("why"), row),
       block(
         null,
         facts([
-          ["반경 1km 내 순위", rankText(r.near)],
-          ["평균 대비 개업 비율", times(r.band.lift)],
+          [word("rank_1km"), rankText(r.near)],
+          [word("lift"), times(r.band.lift)],
         ]),
       ),
     );
-  } else if (r.kind === "walk") p.append(block(null, facts([["아파트 거리", distance(r.apt)]])));
+  } else if (r.kind === "walk")
+    p.append(block(null, facts([[word("apartments"), distance(r.apt)]])));
   else if (r.kind === "far")
     p.append(
       block(
         null,
         facts([
-          ["최근접 도로", distance(r.next.d)],
-          ["최근접 도로변 점수", rankText(r.next.pct)],
+          [word("next_road"), distance(r.next.d)],
+          [word("next_score"), rankText(r.next.pct)],
         ]),
       ),
     );
   if (r.kind !== "out")
     p.append(
       block(
-        "반경 3km 대형카페",
+        word("large_3km"),
         facts([
-          ["영업 중", r.big.on + "곳"],
-          [`${r.big.since}년 이후 개업 · 폐업`, `${r.big.open}곳 · ${r.big.close}곳`],
+          [word("in_business"), count(r.big.on)],
+          [
+            word("open_close", { year: r.big.since }),
+            `${count(r.big.open)} · ${count(r.big.close)}`,
+          ],
         ]),
       ),
     );
@@ -111,21 +112,19 @@ function panel(r) {
       (a, b) => a.d - b.d,
     );
   if (list.length)
-    p.append(block("주변 · 직선거리", facts(list.map(q => [q.name, distance(q.d)]))));
-  if (ok && r.off > 50)
-    p.append(make("p", `도로 거리 ${distance(r.off)} · 최근접 도로변 점수`, "note"));
-  if (r.err > 50)
-    p.append(make("p", `주소 위치 오차 약 ${distance(r.err)} · 핀 이동 가능`, "note"));
+    p.append(block(word("around"), facts(list.map(q => [q.name, distance(q.d)]))));
+  if (ok && r.off > 50) p.append(make("p", word("off_road", { m: distance(r.off) }), "note"));
+  if (r.err > 50) p.append(make("p", word("uncertain", { m: distance(r.err) }), "note"));
   p.append(
     html(
       "p",
-      "<a href='https://www.eum.go.kr/' target='_blank' rel='noopener'>토지이음</a><a href='https://rt.molit.go.kr/' target='_blank' rel='noopener'>실거래가 공개시스템</a>",
+      `<a href='https://www.eum.go.kr/' target='_blank' rel='noopener'>${word("land_records")}</a><a href='https://rt.molit.go.kr/' target='_blank' rel='noopener'>${word("sale_prices")}</a>`,
       "links",
     ),
   );
 }
 
-/** 비교표 */
+/** Comparison table */
 function table() {
   const box = $("#compare");
   box.replaceChildren();
@@ -135,17 +134,10 @@ function table() {
     h = make("tr"),
     b = make("tbody"),
     head = make("thead");
-  [
-    "위치",
-    "점수",
-    "1km 내 순위",
-    "음식점 이력",
-    "카페 이력",
-    "주요 도로",
-    "수변 조망",
-    "3km 대형카페",
-    "",
-  ].forEach(s => h.append(make("th", s)));
+  ["place", "score", "within_1km", "food", "cafe", "road", "view", "large_near"].forEach(name =>
+    h.append(make("th", word(name))),
+  );
+  h.append(make("th"));
   head.append(h);
   t.append(head, b);
   PLACES.forEach((r, n) => {
@@ -156,17 +148,17 @@ function table() {
     tr.tabIndex = 0;
     tr.classList.toggle("on", r === SELECTED);
     first.append(make("span", n + 1, "no"), title(r));
-    score.append(cup(ok ? r.pct : 0, 24, "ink"), ok ? rankText(r.pct) : "점수 없음");
+    score.append(cup(ok ? r.pct : 0, 24, "ink"), ok ? rankText(r.pct) : word("no_score"));
     tr.append(first, score);
     [
       ok ? rankText(r.near) : "–",
       ...(ok ? r.feat.map(q => distance(q.m)) : ["–", "–", "–"]),
       ok && r.view != null ? rankText(r.view) : "–",
-      r.big.on + "곳",
+      count(r.big.on),
     ].forEach(s => tr.append(make("td", s)));
     const x = make("button", "×"),
       td = make("td");
-    x.setAttribute("aria-label", "비교 삭제");
+    x.setAttribute("aria-label", word("remove"));
     x.onclick = e => {
       e.stopPropagation();
       PLACES.splice(n, 1);

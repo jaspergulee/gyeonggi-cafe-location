@@ -1,6 +1,6 @@
 let CUPS = 0;
 
-/** 채워진 높이로 비율을 나타내는 커피잔 */
+/** A coffee cup filled to the given share */
 function cup(share, size, tone = "") {
   const id = "c" + ++CUPS,
     box = make("span", null, "cup " + tone),

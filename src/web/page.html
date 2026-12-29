@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="경기도 읍·면 도로변 51만 지점의 대형카페 입지 점수">
-  <title>경기도 교외 대형카페 입지 분석</title>
+  <meta name="description" content="Large cafe location scores for 510,000 rural roadside points in Gyeonggi, Korea. 경기도 읍·면 도로변 51만 지점의 대형카페 입지 점수.">
+  <title>Gyeonggi Large Cafe Location Analysis | 경기도 교외 대형카페 입지 분석</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='10.5' fill='%236b3d25'/%3E%3C/svg%3E">
   <style>__MAP_STYLE__</style>
   <style>__STYLE__</style>
@@ -15,24 +15,28 @@
   <div id="room" aria-hidden="true"><div><i></i></div></div>
 
   <header>
-    <h1><a href="#map">경기도 교외 대형카페 입지 분석</a></h1>
+    <h1><a href="#map" data-word="title"></a></h1>
     <nav id="nav">
-      <a href="#map">입지 지도</a>
-      <a href="#why">입지 요인</a>
-      <a href="#trust">신뢰도</a>
-      <a href="#after">운영 현황</a>
+      <a href="#map" data-word="map"></a>
+      <a href="#why" data-word="why"></a>
+      <a href="#trust" data-word="trust"></a>
+      <a href="#after" data-word="after"></a>
     </nav>
+    <div id="lang" class="seg" role="group" data-label="language">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM2 12h20M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/></svg>
+      <a href="?lang=en" lang="en">English</a>
+      <a href="?lang=ko" lang="ko">한국어</a>
+    </div>
   </header>
 
   <aside id="slip">
     <div class="paper">
       <form id="find">
-        <label for="q">주소 또는 좌표</label>
-        <textarea id="q" rows="4" spellcheck="false"
-          placeholder="예)&#10;파주시 탄현면 헤이리마을길 82&#10;남양주시 조안면 다산로 767&#10;광주시 남종면 분원리 65"></textarea>
+        <label for="q" data-word="address"></label>
+        <textarea id="q" rows="4" spellcheck="false"></textarea>
         <div class="act">
-          <button class="main">검색</button>
-          <button type="button" id="reset">초기화</button>
+          <button class="main" data-word="search"></button>
+          <button type="button" id="reset" data-word="reset"></button>
         </div>
         <p id="msg" role="status"></p>
       </form>
@@ -43,28 +47,28 @@
   <div id="kpi"></div>
 
   <main>
-    <section id="view-site" aria-label="주변 지도">
+    <section id="view-site" data-label="site_map">
       <div id="tray">
         <div id="stage">
           <div id="scene"></div>
           <div class="tools">
-            <div class="seg" id="range" role="group" aria-label="지도 범위">
-              <button data-range="far" class="on" aria-pressed="true">주변</button>
-              <button data-range="near" aria-pressed="false">확대</button>
+            <div class="seg" id="range" role="group" data-label="range">
+              <button data-range="far" data-word="area" class="on" aria-pressed="true"></button>
+              <button data-range="near" data-word="close_up" aria-pressed="false"></button>
             </div>
-            <div class="seg" id="tilt" role="group" aria-label="지도 각도">
-              <button data-tilt="solid" class="on" aria-pressed="true">입체</button>
-              <button data-tilt="plane" aria-pressed="false">평면</button>
+            <div class="seg" id="tilt" role="group" data-label="angle">
+              <button data-tilt="solid" data-word="solid" class="on" aria-pressed="true"></button>
+              <button data-tilt="plane" data-word="plane" aria-pressed="false"></button>
             </div>
           </div>
-          <div class="turn" id="turn" role="group" aria-label="지도 조작"></div>
+          <div class="turn" id="turn" role="group" data-label="controls"></div>
         </div>
       </div>
       <div id="compare"></div>
     </section>
 
     <section id="view-why" class="page">
-      <div class="head"><h2>입지 요인</h2><p id="whysub"></p></div>
+      <div class="head"><h2 data-word="why"></h2><p id="whysub"></p></div>
       <div class="cards">
         <figure id="cond" class="card" style="--w:7"></figure>
         <figure id="alone" class="card" style="--w:5"></figure>
@@ -73,7 +77,7 @@
     </section>
 
     <section id="view-trust" class="page">
-      <div class="head"><h2>신뢰도</h2><p id="trustsub"></p></div>
+      <div class="head"><h2 data-word="trust"></h2><p id="trustsub"></p></div>
       <div class="cards">
         <figure id="ten" class="card" style="--w:7"></figure>
         <figure id="maps" class="card" style="--w:5"></figure>
@@ -82,7 +86,7 @@
     </section>
 
     <section id="view-after" class="page">
-      <div class="head"><h2>운영 현황</h2><p id="aftersub"></p></div>
+      <div class="head"><h2 data-word="after"></h2><p id="aftersub"></p></div>
       <div class="cards">
         <figure id="trend" class="card" style="--w:7"></figure>
         <figure id="last" class="card" style="--w:5"></figure>
@@ -97,17 +101,20 @@
     <div class="hole"><div id="cupmap"></div></div>
     <div class="glaze"></div>
   </div>
-  <a id="grow" href="#map" aria-label="지도 크게 보기" title="지도 크게 보기"></a>
-  <div id="spot" hidden><b></b><button type="button">자세히 보기</button></div>
+  <a id="grow" href="#map"></a>
+  <div id="spot" hidden><b></b><button type="button" data-word="details"></button></div>
 
-  <div id="legend" role="group" aria-label="점수 구간"></div>
+  <div id="legend" role="group" data-label="bands"></div>
 
   <footer id="foot">
-    <p><b>자료</b> 행정안전부 지방행정 인허가 · 소상공인시장진흥공단 상가정보 · 국토교통부 건축물대장 · 문화체육관광부 관광지 입장객통계 · OpenStreetMap · Copernicus DEM</p>
-    <p><b>지도</b> OpenFreeMap · © OpenMapTiles · © OpenStreetMap 기여자 · 고도 Mapzen</p>
+    <p><b data-word="data"></b> <span data-word="data_sources"></span></p>
+    <p><b data-word="maps"></b> <span data-word="map_sources"></span></p>
   </footer>
   <div id="tip" role="tooltip"></div>
 
+  <script>
+__WORDS__
+  </script>
   <script>
 const DATA = __DATA__;
 const ART = __ART__;

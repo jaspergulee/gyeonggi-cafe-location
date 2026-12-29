@@ -1,4 +1,4 @@
-"""자주 쓰는 한글과 지도에 나오는 글자만 담은 글꼴
+"""Fonts reduced to Latin letters, common Hangul and the characters on the maps
 
 uv run --group web python src/fonts.py
 """
@@ -17,11 +17,11 @@ from config import DATA
 
 BASIC = "".join(map(chr, range(32, 127))) + "·–—‘’“”…×°㎡©→←↑↓≥≤±"
 SYLLABLES = map(chr, range(ord("가"), ord("힣") + 1))
-HANGUL = "".join(c for c in SYLLABLES if len(c.encode("euc_kr")) == 2)  # KS X 1001 2,350자
+HANGUL = "".join(c for c in SYLLABLES if len(c.encode("euc_kr")) == 2)  # the 2,350 in KS X 1001
 
 
 def map_names() -> str:
-    """지도에 두 번 이상 나오는 글자"""
+    """Characters that appear on the map more than once"""
     names = pd.read_parquet(DATA / "osm" / "named.parquet", columns=["name"])["name"]
     roads = gpd.read_parquet(DATA / "osm" / "roads.parquet", columns=["name", "geometry"])["name"]
     count = Counter("".join([*names.dropna().unique(), *roads.dropna().unique()]))

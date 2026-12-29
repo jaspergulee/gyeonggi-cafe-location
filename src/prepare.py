@@ -1,4 +1,4 @@
-"""원자료에서 가게 자료까지
+"""From raw data to a table of shops
 
 uv run python src/prepare.py
 """
@@ -29,7 +29,7 @@ def main() -> None:
 
     S = stores.build(L, labels)
     S.to_parquet(OUT / "stores.parquet", index=False)
-    print(f"인허가 {len(L):,}건, 카페 {S['is_cafe'].sum():,}곳")
+    print(f"{len(L):,} licenses, {S['is_cafe'].sum():,} cafes")
 
     if not (geo.OSM / "roads.parquet").exists():
         geo.clip_osm()

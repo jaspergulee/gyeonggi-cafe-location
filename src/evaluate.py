@@ -1,4 +1,4 @@
-"""연도별 전진 검증과 결과 요약
+"""Tests the model year by year and sums up the results
 
 uv run python src/evaluate.py
 """
@@ -21,8 +21,8 @@ from stats import mean_interval, percentile
 from survival import GAP, observe, retention, site_spells
 
 TEST_FROM, RECENT_FROM = 2021, 2018
-BANDS = {"상위 1%": 99, "1~5%": 95, "5~10%": 90, "10~25%": 75, "하위 75%": 0}
-CONDITIONS = {"food": 50, "cafe": 200, "road": 50, "view": 80}  # 거리(m), 조망 백분위
+BANDS = [99, 95, 90, 75, 0]  # lowest score of each band
+CONDITIONS = {"food": 50, "cafe": 200, "road": 50, "view": 80}  # distances (m), view percentile
 MODELS = ["spot", "grid", "cafes", "seoul", "food", "building"]
 
 
@@ -34,12 +34,12 @@ def load() -> tuple[Panel, Spots, SpotModel]:
 
 
 def forward_scores(model: SpotModel, first: int = 2012) -> dict[int, np.ndarray]:
-    """연도별 전년까지 학습한 점수"""
+    """Scores of each year, learned from the years before"""
     return {t: model.fit(t).score(t) for t in range(first, model.spots.panel.last + 1)}
 
 
 def backtest(model: SpotModel, scores: dict[int, np.ndarray]) -> pd.DataFrame:
-    """개업지별 백분위와 비교 모델 백분위"""
+    """Percentile of each opening in this model and in the others"""
     spots, panel = model.spots, model.spots.panel
     buildings_xy = pd.read_parquet(OSM / "buildings.parquet", columns=["x", "y"]).to_numpy()
     to_building = cKDTree(buildings_xy).query(spots.xy, workers=-1)[0]
@@ -73,7 +73,7 @@ def backtest(model: SpotModel, scores: dict[int, np.ndarray]) -> pd.DataFrame:
 
 def accuracy(d: pd.DataFrame) -> dict:
     share = lambda edges: np.histogram(d["spot"], edges)[0] / len(d) * 100
-    edges = np.array([*sorted(BANDS.values()), 100.001])
+    edges = np.array([*sorted(BANDS), 100.001])
     lift = share(edges) / np.diff(edges)
     reused = np.array([len(g) > 0 for g in previous(d, food_places())])
     fresh, sparse = d[~reused], d[d["n_cafes"] <= 2]
@@ -82,9 +82,7 @@ def accuracy(d: pd.DataFrame) -> dict:
         "from": TEST_FROM,
         "models": mean_interval(d, MODELS).T.to_dict("list"),
         "deciles": share(np.r_[np.arange(0, 100, 10), 100.001])[::-1].tolist(),
-        "bands": [
-            {"label": k, "from": v, "lift": x} for (k, v), x in zip(BANDS.items(), lift[::-1])
-        ],
+        "bands": [{"from": v, "lift": x} for v, x in zip(BANDS, lift[::-1])],
         "same_city": d["same_city"].mean(),
         "within_1km": d["within_1km"].mean(),
         "reused": reused.mean() * 100,
@@ -104,7 +102,7 @@ def meets(key: str, x: np.ndarray) -> np.ndarray:
 
 
 def conditions(model: SpotModel) -> dict:
-    """입지 요인별 해당 비율: 개업지와 도로변 전체"""
+    """Share that meets each condition: openings and all roadside points"""
     recent = (model.events["year"] >= RECENT_FROM).to_numpy()
     ev, X = model.events[recent], model.X[model.chosen][recent]
     years = ev["year"].value_counts().sort_index()
@@ -119,7 +117,7 @@ def conditions(model: SpotModel) -> dict:
 
 
 def view_lift(spots: Spots, ev: pd.DataFrame, n_boot: int = 4000) -> list[float]:
-    """조망 상위 20% 입점 배율과 90% 구간"""
+    """Openings at the top 20% of water views against chance, with a 90% interval"""
     xy, water = ev[["x", "y"]].to_numpy(), spots.points["water_ha"].to_numpy(float)
     rank = view_rank(xy, water_area(xy), spots.xy, water)
     ev, xy, rank = ev[~np.isnan(rank)], xy[~np.isnan(rank)], rank[~np.isnan(rank)]
@@ -184,7 +182,7 @@ def main() -> None:
     text = json.dumps(results, ensure_ascii=False, indent=1, default=float)
     (OUT / "results.json").write_text(text, encoding="utf-8")
     m = results["models"]["spot"]
-    print(f"평균 백분위 {m[0]:.1f} (90% {m[1]:.1f}~{m[2]:.1f}), 개업 {results['n']}건")
+    print(f"Mean percentile {m[0]:.1f} (90% {m[1]:.1f}–{m[2]:.1f}), {results['n']} openings")
 
 
 if __name__ == "__main__":

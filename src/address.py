@@ -1,4 +1,4 @@
-"""인허가와 상가정보 기반 주소 좌표표"""
+"""Coordinates of addresses, from the licenses and the shop registry"""
 
 import re
 from itertools import pairwise
@@ -29,7 +29,7 @@ def parse(address: pd.Series, kind: str, xy: pd.DataFrame) -> pd.DataFrame:
 
 
 def tables() -> dict[str, pd.DataFrame]:
-    """지번과 도로명별 중앙 좌표"""
+    """Median coordinates of every lot number and road address"""
     columns = ["addr_jibun", "addr_road", "x", "y"]
     sources = (
         pd.read_parquet(OUT / "licenses.parquet", columns=columns),
@@ -48,7 +48,10 @@ def tables() -> dict[str, pd.DataFrame]:
 
 
 def errors(T: pd.DataFrame, kind: str) -> list[list]:
-    """번호 차이별 추정 오차의 80% 지점 (m): [차이, 양쪽 번호 기준, 한쪽 번호 기준]"""
+    """80th percentile of the error when a number is placed from its neighbors (m)
+
+    [gap in numbers, error with neighbors on both sides, error with one neighbor]
+    """
     same, rows = [], []
     for _, g in T.groupby(KEYS[kind]):
         for _, h in g.groupby("n"):

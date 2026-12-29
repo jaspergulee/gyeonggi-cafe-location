@@ -1,4 +1,4 @@
-"""대형카페 개업과 음식점 이력"""
+"""Openings of large cafes, and restaurants that stood on the site before"""
 
 from functools import cache
 
@@ -12,7 +12,7 @@ from shops import core_name, similarity
 
 
 def openings(S: pd.DataFrame, min_area: float = MIN_AREA, max_area: float = np.inf) -> pd.DataFrame:
-    """읍·면 독립 카페의 개업. walk_in: 도보 상권 내 입지"""
+    """Openings of independent rural cafes. walk_in: within walking distance of apartments"""
     e = S[
         (S["site_id"] == S["store_id"])
         & S["lon"].notna()
@@ -30,14 +30,14 @@ def openings(S: pd.DataFrame, min_area: float = MIN_AREA, max_area: float = np.i
 
 @cache
 def food_places() -> pd.DataFrame:
-    """폐업 포함 전체 음식점의 위치와 개업일"""
+    """Location and opening date of every restaurant, closed ones included"""
     columns = ["open_date", "area", "name", "parcel_key", "x", "y"]
     d = pd.read_parquet(OUT / "licenses.parquet", columns=columns)
     return d.dropna(subset=["x", "y", "open_date"]).reset_index(drop=True)
 
 
 def previous(ev: pd.DataFrame, food: pd.DataFrame, radius: float = 15.0, days: int = 30):
-    """개업별 같은 자리의 선행 음식점"""
+    """Restaurants on the same site before each opening"""
     xy = food[["x", "y"]].to_numpy()
     for e, near in zip(ev.itertuples(), cKDTree(xy).query_ball_point(ev[["x", "y"]], 60)):
         g = food.iloc[near]
@@ -48,7 +48,7 @@ def previous(ev: pd.DataFrame, food: pd.DataFrame, radius: float = 15.0, days: i
 
 
 def reregistered(ev: pd.DataFrame) -> np.ndarray:
-    """유사 상호의 대형 음식점이 같은 자리에 있던 재신고"""
+    """New licenses for a large restaurant that was already there under a similar name"""
     food = food_places()
     food = food[food["area"] >= MIN_AREA].reset_index(drop=True)
     return np.array(
@@ -60,7 +60,10 @@ def reregistered(ev: pd.DataFrame) -> np.ndarray:
 
 
 def walk_cutoff(S: pd.DataFrame, n_boot: int = 200) -> dict:
-    """대형카페 비율이 갈리는 아파트 거리. 개업 시기 보정, 시군 단위 부트스트랩"""
+    """Distance from apartments at which the share of large cafes changes
+
+    Adjusted for the opening period, with a bootstrap over cities
+    """
     grid = np.arange(100, 1001, 25)
     e = openings(S, 1)
     large = (e["site_area"] >= MIN_AREA).to_numpy(float)

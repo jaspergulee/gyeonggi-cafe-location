@@ -1,4 +1,4 @@
-"""지도 바탕: 자연색 지형 그림과 시군 경계
+"""Map background: a relief picture in natural colors, and city borders
 
 uv run --group web python src/backdrop.py
 """
@@ -18,8 +18,8 @@ import geo
 from config import CRS, DATA, ROOT
 
 ASSETS = ROOT / "src" / "web" / "assets"
-WIDTH, DETAIL = 1440, 2  # 그림 너비 (px), 계산 배율
-FEATHER = 36  # 투명해지는 가장자리 폭 (px)
+WIDTH, DETAIL = 1440, 2  # width of the picture (px), oversampling
+FEATHER = 36  # width of the fading edge (px)
 LIGHT = np.array([-0.6, 0.55, 0.58])
 LAND, FARM, TOWN = "#eef0d8", "#e8e9c2", "#ece3d3"
 FOREST, SHADOW, GLOW = "#9cc583", "#456a47", "#fffbe2"
@@ -48,7 +48,7 @@ def districts() -> gpd.GeoDataFrame:
 
 
 def sea(dem: np.ndarray) -> np.ndarray:
-    """서쪽 가장자리와 이어진 저지대"""
+    """Low land connected to the western edge"""
     part, _ = label(dem <= 0.3)
     size = np.bincount(part.ravel())
     west = [k for k in np.unique(part[:, :40]) if k and size[k] > 4000]
@@ -56,7 +56,7 @@ def sea(dem: np.ndarray) -> np.ndarray:
 
 
 def feather(height: int, width: int) -> np.ndarray:
-    """그림 가장자리의 불투명도"""
+    """Opacity towards the edges of the picture"""
     row, column = (np.minimum(np.arange(n), np.arange(n)[::-1]) + 0.5 for n in (height, width))
     t = np.clip(np.minimum(row[:, None], column[None, :]) / FEATHER, 0, 1)
     return t * t * (3 - 2 * t)
@@ -107,7 +107,7 @@ def relief(province: shapely.Geometry) -> Image.Image:
 
 
 def borders(cities: gpd.GeoDataFrame) -> dict:
-    """시군 경계선과 이름 위치 (경위도)"""
+    """City borders and the places for their names (longitude, latitude)"""
     names = gpd.GeoSeries(shapely.maximum_inscribed_circle(cities.geometry.to_numpy()), crs=CRS)
     points = shapely.get_coordinates(shapely.get_point(names.to_numpy(), 0))
     lines = shapely.simplify(shapely.coverage_simplify(cities.geometry.to_numpy(), 250), 0)

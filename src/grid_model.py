@@ -1,4 +1,4 @@
-"""비교 기준: 300m 격자, 21개 변수의 포아송 모델"""
+"""For comparison: a Poisson model on a 300 m grid with 21 variables"""
 
 from typing import Self
 
@@ -26,7 +26,7 @@ LOG = [
 
 
 def build_cells() -> pd.DataFrame:
-    """읍·면 격자의 도로 위 대표 지점과 변수"""
+    """Rural grid cells, each with a point on the road and its variables"""
     path = OUT / "cells.parquet"
     if path.exists():
         return pd.read_parquet(path)
@@ -57,7 +57,7 @@ def build_cells() -> pd.DataFrame:
 
 
 def nearby(shops: pd.DataFrame, xy: np.ndarray, day: pd.Timestamp, radius: float) -> np.ndarray:
-    """해당일 영업 중인 가게 수"""
+    """Number of shops in business on that day"""
     on = shops[(shops["open_date"] < day) & (shops["end"] > day)]
     if on.empty:
         return np.zeros(len(xy))
@@ -65,7 +65,7 @@ def nearby(shops: pd.DataFrame, xy: np.ndarray, day: pd.Timestamp, radius: float
 
 
 class Panel:
-    """도보 상권 밖 격자, 대형카페 개업, 연도별 변수"""
+    """Cells beyond walking distance of apartments, openings of large cafes, yearly variables"""
 
     def __init__(self, S: pd.DataFrame):
         cells = build_cells()
@@ -102,7 +102,7 @@ class Panel:
 
 
 class GridModel:
-    """배경 표본 기반 포아송 점과정"""
+    """Poisson point process with a background sample"""
 
     def __init__(self, panel: Panel, penalty: float = 8.0, background: int = 60_000):
         self.panel, self.penalty, self.background = panel, penalty, background

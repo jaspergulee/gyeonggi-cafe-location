@@ -1,7 +1,7 @@
 [project]
 name = "gyeonggi-cafe-location"
 version = "1.0.0"
-description = "경기도 교외 대형카페 입지 분석"
+description = "Gyeonggi Large Cafe Location Analysis"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

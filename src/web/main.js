@@ -1,12 +1,13 @@
 const page = document.body,
   VIEWS = ["map", "site", "why", "trust", "after"],
-  EXAMPLES = $("#q").placeholder.split("\n").slice(1),
   LINE = 24;
 const view = () => page.dataset.view,
   home = () => view() === "map",
   styled = (map, run) => (map.style?._loaded ? run() : map.once("style.load", run));
 
-/** 쪽 전환. map 첫 화면, site 주변 지도, 나머지는 분석 */
+let complaints = [];
+
+/** Changes the page: map is the first one, site the map of a place, the others are analysis */
 function show(name, push = true) {
   if (name === "site" && !SELECTED) name = "map";
   const before = view(),
@@ -14,7 +15,7 @@ function show(name, push = true) {
   page.dataset.view = name;
   for (const a of $("#nav").children)
     a.classList.toggle("on", a.hash === "#" + (site ? "map" : name));
-  $("#q").placeholder = site ? "주소 또는 좌표" : ["예)", ...EXAMPLES].join("\n");
+  hintAddress();
   (site ? $("#tray") : page).append($("#legend"));
   if (push && location.hash !== "#" + name) history.pushState(null, "", "#" + name);
   if (name !== before) {
@@ -39,7 +40,7 @@ function choose(r) {
   tag();
 }
 
-/** 지도에서 고른 위치. 분석 쪽에서는 표시만 하고 머무름 */
+/** A place picked on a map. The analysis pages mark it and stay */
 function select(r) {
   choose(r);
   if (home()) show("site");
@@ -57,7 +58,8 @@ function search() {
     found = [...new Set(lines)].slice(0, 20).map(locate),
     good = found.filter(q => q.lat),
     bad = found.filter(q => !q.lat);
-  $("#msg").textContent = bad.map(q => q.error).join("\n");
+  complaints = bad.map(q => q.error);
+  complain();
   PLACES.splice(0, PLACES.length, ...good.map(q => Object.assign(analyze(q), { err: q.err })));
   table();
   choose(PLACES[0] ?? null);
@@ -66,10 +68,14 @@ function search() {
   if (far && !good.length) cupMap?.flyTo({ center: [far.lon, far.lat], zoom: 12 });
 }
 
+/** What went wrong with each address */
+const complain = () => ($("#msg").textContent = complaints.map(text => text()).join("\n"));
+
 function reset() {
   PLACES.length = 0;
   $("#q").value = "";
-  $("#msg").textContent = "";
+  complaints = [];
+  complain();
   table();
   choose(null);
   show("map");
@@ -119,9 +125,40 @@ addEventListener("resize", () => {
   }, 150);
 });
 
-summary();
-legend();
-controls();
+function write() {
+  summary();
+  legend();
+  controls();
+}
+
+/** Switches the language and leaves the chosen places and the maps where they are */
+function speak(lang) {
+  LANG = lang;
+  history.replaceState(null, "", `?lang=${lang}${location.hash}`);
+  hush();
+  translate();
+  write();
+  complain();
+  table();
+  panel(SELECTED);
+  pins();
+  tag();
+  for (const map of maps()) nameMap(map, map === scene);
+  if (scene && SELECTED) {
+    signpost(SELECTED);
+    turnLabels();
+  }
+  FIGURES.forEach(draw => draw());
+}
+$("#lang").onclick = e => {
+  const { lang } = e.target;
+  if (!lang || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  if (lang !== LANG) speak(lang);
+};
+
+write();
 pour();
 route();
+document.fonts.ready.then(() => FIGURES.forEach(draw => draw()));
 requestAnimationFrame(() => page.classList.add("ready"));

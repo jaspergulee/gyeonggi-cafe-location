@@ -9,8 +9,10 @@ const $ = s => document.querySelector(s),
   RESULTS = DATA.res,
   ROAD = DATA.road,
   CAFES = DATA.cafes,
-  [YEAR, MONTH, DAY] = RESULTS.snapshot.split("-").map(Number),
-  SNAPSHOT = `${MONTH}월 ${DAY}일`;
+  LAST_DAY = new Date(RESULTS.snapshot),
+  YEAR = LAST_DAY.getUTCFullYear(),
+  lastDay = () =>
+    LAST_DAY.toLocaleDateString(LANG, { month: "short", day: "numeric", timeZone: "UTC" });
 const make = (t, s, c) => {
   const e = document.createElement(t);
   if (s != null) e.textContent = s;

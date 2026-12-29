@@ -6,7 +6,7 @@ DATA = Path(os.environ.get("CAFE_DATA", ROOT / "data"))
 OUT = DATA / "processed"
 
 CRS = "EPSG:5186"
-WALK = 300.0  # 도보 상권 반경 (m)
-NEAR = 1000.0  # 동네 반경 (m)
-MIN_AREA = 200.0  # 대형카페 기준 면적 (㎡)
+WALK = 300.0  # walking distance of apartments (m)
+NEAR = 1000.0  # neighborhood (m)
+MIN_AREA = 200.0  # smallest large cafe (m²)
 START = 2005

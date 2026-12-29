@@ -1,4 +1,4 @@
-/* 자연색 지도의 자료와 층 */
+/* Sources and layers of the maps */
 const EXTENT = [126.3, 36.85, 127.95, 38.35],
   COLORS = ["#cf2612", "#f0602a", "#f8953a", "#f6bf57"],
   TONE = {
@@ -37,7 +37,7 @@ const point = (lon, lat, properties = {}) => ({
     [w, s],
   ];
 
-/** 지명을 표시하는 휴전선 이남 */
+/** South of the ceasefire line, where place names are shown */
 const SOUTH = [
   [125, 37.6],
   [126.2, 37.76],
@@ -203,8 +203,14 @@ const cafes = () => [
   }),
 ];
 
+const NAMED = ["river", "lake", "street", "hamlet", "village", "township", "city"];
+/** Places without an English name stay unlabeled on the English map */
+const placeName = () =>
+  korean()
+    ? ["coalesce", get("name:ko"), get("name")]
+    : ["coalesce", get("name:en"), get("name:latin"), ""];
 const names = townshipFrom => {
-  const field = ["coalesce", get("name:ko"), get("name")],
+  const field = placeName(),
     along = { "symbol-placement": "line", "symbol-spacing": 420, "text-max-angle": 30 },
     light = { "text-font": ["Map Medium"] },
     blue = { "text-color": "#2c6c92", "text-halo-color": "#d5eefa" },
@@ -239,12 +245,14 @@ const names = townshipFrom => {
   ];
 };
 
-/** 커피잔 지도: 경기도 밖을 옅게, 첫 배율은 미리 그린 지형 그림 */
+/** Map in the cup: pale outside Gyeonggi, and a ready-made relief picture at the first zoom */
 function cupStyle() {
   const veil = (id, opacity) =>
       layer(id, "fill", "outside", { paint: { "fill-color": TONE.veil, "fill-opacity": opacity } }),
     around = frame(124, 35, 130, 40),
-    cities = ART.borders.city.map(([name, lon, lat]) => point(lon, lat, { name }));
+    cities = ART.borders.city.map(([name, lon, lat]) =>
+      point(lon, lat, { "name:ko": name, "name:en": spelled(name.slice(0, -1)) }),
+    );
   return {
     version: 8,
     sources: {
@@ -265,12 +273,12 @@ function cupStyle() {
       score(),
       ...cafes(),
       ...names(10.2).filter(q => q.id !== "city"),
-      text("city", "cities", get("name"), 13, { layout: { "text-padding": 2 } }),
+      text("city", "cities", placeName(), 13, { layout: { "text-padding": 2 } }),
     ],
   };
 }
 
-/** 3D 주변 지도: 지형, 건물, 랜드마크 */
+/** 3D map of the surroundings: terrain, buildings, landmarks */
 function sceneStyle() {
   return {
     version: 8,
@@ -341,7 +349,7 @@ function sceneStyle() {
         filter: ["==", ["geometry-type"], "Point"],
         paint: { "text-color": TONE.ring },
       }),
-      // 깃발이 놓일 자리: 다른 이름표가 비키도록 투명한 글자 배치
+      // invisible text where the flags stand, so that other labels keep clear
       text("flag", "marks", get("text"), 15, {
         filter: ["!", ["has", "icon"]],
         layout: { "text-anchor": "bottom", "text-offset": [0, -4.5], "text-padding": 9 },

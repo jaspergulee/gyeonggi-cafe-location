@@ -1,4 +1,4 @@
-"""인허가를 가게 단위로 통합"""
+"""Merges licenses that belong to one shop"""
 
 from difflib import SequenceMatcher
 
@@ -26,7 +26,7 @@ def same_name(a: str, b: str) -> bool:
 
 
 def duplicate_licenses(C: pd.DataFrame) -> list[tuple[str, str]]:
-    """같은 주소, 30일 이상 겹친 영업 기간, 유사 상호의 이중 인허가"""
+    """Double licenses: same address, similar name, in business together for 30 days or more"""
     d = C.loc[
         C["addr_key"] != "", ["license_id", "source", "addr_key", "open_date", "end", "name_norm"]
     ]
@@ -54,7 +54,7 @@ def group_licenses(C: pd.DataFrame) -> pd.Series:
 
 
 def group_sites(S: pd.DataFrame, max_gap: int = 180, overlap: int = 30) -> pd.Series:
-    """동별로 나눠 신고한 단지의 통합 번호"""
+    """One number for a cafe whose buildings have a license each"""
     d = S[S["parcel_key"].notna() & (S["name_norm"].str.len() >= 2)].sort_values("open_date")
     d = d[d.duplicated(["parcel_key", "name_norm"], keep=False)]
     site = {}

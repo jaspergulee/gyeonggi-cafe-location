@@ -1,4 +1,4 @@
-"""상가정보 정제와 인허가 대조"""
+"""Cleans the shop registry and matches it with the licenses"""
 
 import re
 import unicodedata
@@ -77,7 +77,7 @@ def lot_key(address) -> str:
 
 
 def match(L: pd.DataFrame, shops: pd.DataFrame) -> pd.Series:
-    """인허가별 최적 상가의 업종"""
+    """Category of the shop that fits each license best"""
     shops = shops[shops["lon"].notna()].reset_index(drop=True)
     sx, sy = shops["x"].to_numpy(), shops["y"].to_numpy()
     tree = cKDTree(np.c_[sx, sy])
@@ -105,7 +105,7 @@ def match(L: pd.DataFrame, shops: pd.DataFrame) -> pd.Series:
 
 
 def weak_labels(L: pd.DataFrame, shops: pd.DataFrame, weight: float = 0.5) -> pd.DataFrame:
-    """상가 업종 기반 약한 라벨"""
+    """Weak labels from the shop categories"""
     L = L.set_index("license_id", drop=False)
     category = match(L, shops)
     category = category[~category.isin(SKIP)]

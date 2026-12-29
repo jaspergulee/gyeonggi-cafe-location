@@ -1,4 +1,4 @@
-"""지형, 도로망, 토지이용, 읍·면 경계"""
+"""Terrain, roads, land use and borders of rural towns (eup, myeon)"""
 
 import geopandas as gpd
 import numpy as np
@@ -19,7 +19,7 @@ from config import CRS, DATA
 OSM, TERRAIN = DATA / "osm", DATA / "terrain"
 BOX = (126.30, 36.85, 127.95, 38.35)
 PIXEL = 30.0
-EYE = 6.0  # 관측 높이 (m)
+EYE = 6.0  # height of the viewpoint (m)
 
 LAYERS = {
     "roads": "gis_osm_roads_free",
@@ -50,11 +50,11 @@ SPEED = {
 }  # fmt: skip
 MAIN_ROADS = ["trunk", "primary", "secondary", "tertiary"]
 SEOUL = {
-    "시청": (126.9780, 37.5665),
-    "강남역": (127.0276, 37.4979),
-    "잠실": (127.1000, 37.5133),
-    "여의도": (126.9246, 37.5219),
-    "노원": (127.0614, 37.6555),
+    "City Hall": (126.9780, 37.5665),
+    "Gangnam": (127.0276, 37.4979),
+    "Jamsil": (127.1000, 37.5133),
+    "Yeouido": (126.9246, 37.5219),
+    "Nowon": (127.0614, 37.6555),
 }
 
 
@@ -97,7 +97,7 @@ def clip_osm() -> None:
 
 
 def build_rasters() -> None:
-    """30m 격자의 표고, 수면, 숲, 토지이용"""
+    """Elevation, water, forest and land use on a 30 m grid"""
     TERRAIN.mkdir(exist_ok=True)
     tiles = [rasterio.open(p) for p in sorted((DATA / "dem").glob("Copernicus_*.tif"))]
     mosaic, source = merge(tiles, bounds=BOX)
@@ -152,7 +152,7 @@ def read_raster(name: str) -> tuple[np.ndarray, rasterio.Affine]:
 
 
 def build_graph() -> None:
-    """교차점 사이 주행 시간(분) 그래프"""
+    """Graph of driving times between junctions (minutes)"""
     roads = gpd.read_parquet(OSM / "roads.parquet", columns=["fclass", "maxspeed", "geometry"])
     roads = roads[roads["fclass"].isin(SPEED)].to_crs(CRS).reset_index(drop=True)
     speed, limit = roads["fclass"].map(SPEED).astype(float), roads["maxspeed"].astype(float)
@@ -187,7 +187,7 @@ def build_graph() -> None:
 
 
 class Viewshed:
-    """반경 3km 가시권 지표"""
+    """What is in sight within 3 km"""
 
     def __init__(self, radius: float = 3000.0, rays: int = 720):
         self.dem, self.grid = read_raster("dem")
@@ -197,7 +197,7 @@ class Viewshed:
         self.r = np.arange(step, radius + 1e-6, step)
         angle = np.linspace(0, 2 * np.pi, rays, endpoint=False)[:, None]
         self.dx, self.dy = np.cos(angle) * self.r, np.sin(angle) * self.r
-        self.drop = self.r**2 * (1 - 0.13) / (2 * 6_371_000)  # 지구 곡률과 굴절
+        self.drop = self.r**2 * (1 - 0.13) / (2 * 6_371_000)  # earth curvature and refraction
         self.weight = np.broadcast_to(self.r * step * (2 * np.pi / rays) / 1e4, self.dx.shape)
 
     def _index(self, x, y) -> tuple[np.ndarray, np.ndarray]:
@@ -223,7 +223,7 @@ class Viewshed:
         return ground, index, z, slope >= blocked, highest[:, -1]
 
     def water_area(self, xy: np.ndarray) -> np.ndarray:
-        """보이는 수면 면적 (ha)"""
+        """Water surface in sight (ha)"""
         out = np.zeros(len(xy))
         for i, (x, y) in enumerate(xy):
             ground, index, _, visible, _ = self._visible(x, y)
@@ -258,7 +258,7 @@ class Viewshed:
 
 
 class Access:
-    """서울 주요 지점과 고속도로 나들목까지 주행 시간"""
+    """Driving times to the centers of Seoul and to motorway interchanges"""
 
     def __init__(self):
         g = np.load(OSM / "graph.npz")
@@ -292,7 +292,7 @@ class Access:
 
 
 def surroundings(xy: np.ndarray, radius: float = 500.0) -> pd.DataFrame:
-    """경사, 500m 토지이용 비율, 5km 관광·숙박 시설 수"""
+    """Slope, land use within 500 m, sights and lodgings within 5 km"""
     dem, grid = read_raster("dem")
     landuse, _ = read_raster("landuse")
     col = np.rint((xy[:, 0] - grid.c) / grid.a).astype(int)

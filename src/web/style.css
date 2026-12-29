@@ -19,8 +19,23 @@
   --c: clamp(88px, calc(25.5vh - 92px), 176px);
   --rx: calc(var(--m) + var(--D) + 56px);
   --rw: calc(100vw - var(--rx) - var(--m));
+  --number: 128px;
   --side: 330px;
   --ease: cubic-bezier(0.3, 0.8, 0.25, 1);
+  --title: Title;
+  --heavy: 400;
+  --x: none;
+  --big: 34px;
+  --long: 13.4;
+}
+/* Latin letters look smaller than Hangul of the same size. --x makes them larger: the height
+   of an x. --long is the width of the title in units of its font size */
+:root:lang(en) {
+  --side: 356px;
+  --title: Body;
+  --heavy: 800;
+  --x: 0.56;
+  --long: 19.2;
 }
 * {
   box-sizing: border-box;
@@ -38,6 +53,7 @@ body {
     "Apple SD Gothic Neo",
     "Malgun Gothic",
     sans-serif;
+  font-size-adjust: var(--x);
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
@@ -98,19 +114,25 @@ button {
 header {
   position: absolute;
   left: var(--m);
+  right: var(--m);
   top: 28px;
   z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  transition: right 0.7s var(--ease);
 }
 h1 {
   font:
-    400 34px/1.1 Title,
+    var(--heavy) var(--big) / 1.1 var(--title),
     sans-serif;
   letter-spacing: -0.2px;
+  text-wrap: balance;
 }
 h1 a {
   text-decoration: none;
 }
 #nav {
+  grid-area: 2 / 1 / 2 / -1;
   display: flex;
   gap: 22px;
   margin-top: 10px;
@@ -130,8 +152,25 @@ h1 a {
   font-weight: 700;
   border-color: var(--cream);
 }
+#lang {
+  grid-area: 1 / 2 / 3 / 2;
+  align-self: start;
+  align-items: center;
+  margin-top: -4px;
+  font-size: 16px;
+}
+#lang a:not(.on):hover {
+  background: var(--milk);
+}
+#lang svg {
+  width: 20px;
+  margin: 0 8px 0 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
 
-/* 커피잔 */
+/* Coffee cup */
 #cup {
   position: absolute;
   left: var(--m);
@@ -214,7 +253,7 @@ h1 a {
 body:not([data-view="map"]) #cup {
   transform: translate(-10px, calc(100vh - var(--top) - var(--D) - 18px)) scale(var(--mini));
 }
-/* 커진 잔의 테두리 아래 가운데가 #grow 자리 */
+/* #grow sits at the bottom center of the enlarged cup's rim */
 body:not([data-view="map"]) #cup.peek {
   transform: translate(-27px, calc(100vh - var(--top) - var(--D) - 31px)) scale(var(--peek));
   transition-duration: 0.28s;
@@ -273,7 +312,7 @@ body:not([data-view="map"]) #cup.peek {
   background: #b8350a;
 }
 
-/* 주문서와 점수표 */
+/* Order slip and score sheet */
 #slip {
   position: absolute;
   z-index: 4;
@@ -303,7 +342,7 @@ body:not([data-view="map"]) #cup.peek {
 #find label {
   display: block;
   font:
-    400 20px/1.2 Title,
+    var(--heavy) 20px/1.2 var(--title),
     sans-serif;
   margin-bottom: 12px;
 }
@@ -354,7 +393,7 @@ body:not([data-view="map"]) #cup.peek {
   margin-top: 10px;
 }
 
-/* 커피잔 눈금 */
+/* Filled cups */
 .cup {
   display: block;
   flex: none;
@@ -439,13 +478,14 @@ body:not(.ready) .cup .fill {
 }
 .kpi b {
   font:
-    400 calc(var(--c) * 0.37)/1 Title,
+    var(--heavy) calc(var(--c) * 0.37)/1 var(--title),
     sans-serif;
   margin: 14px 0 8px;
 }
 .kpi strong {
   font-weight: 700;
   line-height: 1.35;
+  text-wrap: balance;
 }
 .kpi small {
   font-size: 13.5px;
@@ -505,7 +545,7 @@ body:not(.ready) .cup .fill {
   margin-left: 6px;
 }
 
-/* 주변 지도 */
+/* Map of the surroundings */
 main > section {
   position: absolute;
   opacity: 0;
@@ -566,10 +606,11 @@ main > section {
   color: var(--ink2);
   box-shadow: 0 3px 10px #0003;
 }
-.seg button {
+.seg :is(a, button) {
   padding: 6px 15px;
   border-radius: 3px;
   font-weight: 700;
+  text-decoration: none;
 }
 .seg .on {
   background: var(--ink);
@@ -712,6 +753,9 @@ body:not([data-view="map"]) #cup:not(.peek) .pin {
   transition-delay: 0.2s, 0s;
   z-index: 2;
 }
+[data-view="site"] header {
+  right: calc(var(--m) + var(--side) + 28px);
+}
 [data-view="site"] #slip {
   left: calc(100vw - var(--m) - var(--side));
   top: 26px;
@@ -786,10 +830,13 @@ body:is([data-view="why"], [data-view="trust"], [data-view="after"]) :is(#slip, 
   justify-content: space-between;
   align-items: center;
   font:
-    400 46px/1.1 Title,
+    var(--heavy) 46px/1.1 var(--title),
     sans-serif;
   letter-spacing: -0.5px;
   margin-top: 4px;
+}
+:lang(en) .score {
+  font-size: 38px;
 }
 .note {
   color: var(--ink2);
@@ -837,10 +884,24 @@ dd {
   font-size: 13.5px;
   white-space: nowrap;
 }
+/* "Bottom 15%" is too wide for one line */
+:lang(en) .cups b {
+  display: grid;
+  align-content: end;
+  width: min-content;
+  min-height: 2.4em;
+  line-height: 1.2;
+  white-space: normal;
+}
 .cups span:not(.cup) {
   font-size: 12.5px;
   white-space: nowrap;
   letter-spacing: -0.3px;
+}
+:lang(en) .cups span:not(.cup) {
+  width: min-content;
+  line-height: 1.2;
+  white-space: normal;
 }
 .cups small {
   font-size: 12.5px;
@@ -885,6 +946,11 @@ th {
   padding: 12px 7px 8px;
   white-space: nowrap;
   box-shadow: inset 0 -1px var(--line);
+}
+:lang(en) th {
+  vertical-align: bottom;
+  line-height: 1.3;
+  white-space: normal;
 }
 td {
   text-align: right;
@@ -945,7 +1011,7 @@ td button:hover {
   background: var(--line);
 }
 
-/* 분석 */
+/* Analysis */
 .page {
   left: var(--m);
   right: var(--m);
@@ -964,7 +1030,7 @@ td button:hover {
 }
 h2 {
   font:
-    400 27px/1.2 Title,
+    var(--heavy) 27px/1.2 var(--title),
     sans-serif;
 }
 .head p {
@@ -976,7 +1042,7 @@ h2 {
 [data-view="trust"] .kpi[data-for="trust"],
 [data-view="after"] .kpi[data-for="after"] {
   left: var(--m);
-  top: calc(var(--top) + 128px);
+  top: calc(var(--top) + var(--number));
   width: 232px;
   pointer-events: none;
 }
@@ -1003,15 +1069,17 @@ h2 {
 }
 figcaption {
   font:
-    400 19px/1.3 Title,
+    var(--heavy) 19px/1.3 var(--title),
     sans-serif;
   margin-bottom: 14px;
+  text-wrap: balance;
 }
 figcaption small {
   display: block;
   font:
     500 13.5px/1.5 Body,
     sans-serif;
+  font-size-adjust: var(--x);
   color: var(--ink2);
 }
 .plot {
@@ -1026,6 +1094,7 @@ figcaption small {
   font:
     500 13.5px Body,
     sans-serif;
+  font-size-adjust: var(--x);
   fill: var(--ink2);
 }
 .plot .k {
@@ -1038,7 +1107,7 @@ figcaption small {
 }
 .plot .big {
   font:
-    400 20px Title,
+    var(--heavy) 20px var(--title),
     sans-serif;
   fill: var(--ink);
 }
@@ -1067,6 +1136,9 @@ figcaption small {
   gap: 14px;
   align-items: center;
 }
+:lang(en) .shelf {
+  gap: 8px;
+}
 .shelf > div {
   display: flex;
   align-items: center;
@@ -1078,7 +1150,7 @@ figcaption small {
 .shelf b {
   display: block;
   font:
-    400 28px/1.15 Title,
+    var(--heavy) 28px/1.15 var(--title),
     sans-serif;
 }
 #alone .shelf {
@@ -1197,32 +1269,110 @@ body:not([data-view="map"]) #foot {
     min-height: 660px;
     overflow: hidden auto;
   }
+  /* In a low window the first screen scrolls, so that its texts stay clear of the footer */
+  [data-view="map"] {
+    position: relative;
+    min-height: 690px;
+  }
+  [data-view="map"]:lang(en) {
+    min-height: 720px;
+  }
+  /* Room for the language switch next to the title */
+  [data-view="site"] h1 {
+    font-size: min(var(--big), (100vw - 2 * var(--m) - var(--side) - 260px) / var(--long));
+    line-height: calc(1.1 * var(--big));
+  }
+  /* The English legend takes two lines: title and cafes, then the score bands */
+  [data-view="map"]:lang(en) #legend {
+    left: calc(var(--m) - 7px);
+    bottom: 8px;
+    gap: 0 1px;
+  }
+  [data-view="map"]:lang(en) #legend::after {
+    content: "";
+    order: 1;
+    width: 100%;
+  }
+  [data-view="map"]:lang(en) #legend > div {
+    margin-left: 7px;
+  }
+  [data-view="map"]:lang(en) #legend button:not(.info) {
+    padding: 2px 7px;
+  }
+  [data-view="map"]:lang(en) #legend button:not(.info, .cafes) {
+    order: 2;
+  }
+  [data-view="map"]:lang(en) #legend .cafes {
+    margin-left: 16px;
+  }
+  #tray:lang(en) #legend {
+    gap: 3px;
+    font-size: 13px;
+  }
+  #tray:lang(en) #legend button:not(.info) {
+    padding: 5px 7px;
+  }
 }
-@media (min-width: 1000px) and (max-width: 1430px) {
-  [data-view="map"] #legend {
+@media (min-width: 1000px) and (max-width: 1170px) {
+  [data-view="map"]:lang(ko) {
+    min-height: 760px;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1270px) {
+  [data-view="map"]:lang(en) {
+    min-height: 910px;
+  }
+}
+/* No room for the legend in one line under the cup */
+@media (min-width: 1000px) and (max-width: 1430px), (min-width: 1000px) and (max-height: 860px) {
+  [data-view="map"]:lang(ko) #legend {
     left: calc(var(--m) - 8px);
     bottom: 8px;
     gap: 0 1px;
     max-width: calc(var(--D) + 58px);
   }
-  [data-view="map"] #legend button:not(.info) {
+  [data-view="map"]:lang(ko) #legend button:not(.info) {
     padding: 5px 7px;
   }
-  [data-view="map"] #legend > div {
+  [data-view="map"]:lang(ko) #legend > div {
     width: 100%;
     margin-left: 8px;
     font-size: 13px;
   }
+}
+@media (min-width: 1000px) and (max-width: 1430px) {
   #tray #legend > div span {
     display: none;
   }
   #compare :is(th, td):is(:nth-child(3), :nth-child(8)) {
     display: none;
   }
+  body:not(.listed) #tray:lang(en) #legend small,
+  #compare:lang(en) .cup {
+    display: none;
+  }
+  #compare:lang(en) table {
+    font-size-adjust: none;
+  }
+}
+/* Places have long names in English. The panel shows what the two columns hold */
+@media (min-width: 1000px) and (max-width: 1640px) {
+  #compare:lang(en) :is(th, td):is(:nth-child(3), :nth-child(8)) {
+    display: none;
+  }
+}
+/* In a low window the number next to the charts stays clear of the small cup */
+@media (min-width: 1000px) and (max-height: 700px) {
+  :root {
+    --number: 112px;
+  }
+  body:not([data-view="map"]) .kpi .cup {
+    width: 52px;
+  }
 }
 @media (min-width: 1700px) and (min-height: 900px) {
-  h1 {
-    font-size: 40px;
+  :root {
+    --big: 40px;
   }
   #nav {
     font-size: 16.5px;
@@ -1242,6 +1392,7 @@ body:not([data-view="map"]) #foot {
     --m: 16px;
     --D: min(calc(100vw - 32px), 620px);
     --c: 27vw;
+    --big: 25px;
   }
   body {
     display: flex;
@@ -1259,11 +1410,21 @@ body:not([data-view="map"]) #foot {
   main > section {
     position: static;
   }
+  header {
+    grid-template-columns: 1fr;
+  }
   h1 {
-    font-size: 25px;
+    grid-row: 2;
   }
   #nav {
-    gap: 18px;
+    grid-area: 3 / 1;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  #lang {
+    grid-area: 1 / 1;
+    justify-self: end;
+    margin: 0 0 14px;
   }
   main {
     display: contents;
@@ -1386,6 +1547,9 @@ body:not([data-view="map"]) #foot {
     margin: 0;
     padding: 6px 0;
   }
+  #tray:lang(en) #legend button:not(.info) {
+    padding: 5px;
+  }
   .tools {
     left: 10px;
     top: 10px;
@@ -1452,6 +1616,9 @@ body:not([data-view="map"]) #foot {
   }
   .card {
     padding: 18px 16px 16px;
+  }
+  figcaption:lang(en) {
+    font-size: 17.5px;
   }
   .shelf {
     grid-auto-flow: row;

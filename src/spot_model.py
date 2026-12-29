@@ -1,6 +1,7 @@
-"""입지 모델: 도로변 60m 지점의 조건부 로짓
+"""Location model: a conditional logit over roadside points set every 60 m
 
-개업마다 반경 1km의 모든 도로변 지점을 후보로 두고 실제 선택 지점을 예측
+For each opening, the candidates are all roadside points within 1 km, and the model predicts which
+one was chosen
 """
 
 import sys
@@ -19,14 +20,14 @@ from grid_model import Panel
 from openings import food_places
 
 STEP = 60.0
-SNAP = 100.0  # 개업지와 도로변 지점의 최대 거리 (m)
-FAR = 5000.0  # 거리 변수 상한 (m)
+SNAP = 100.0  # farthest an opening can be from its roadside point (m)
+FAR = 5000.0  # cap on the distances (m)
 MIN_WATER, MIN_POINTS = 1.0, 20
 FEATURES = ["food", "cafe", "road", "view"]
 
 
 def road_points() -> pd.DataFrame:
-    """도보 상권 밖 읍·면 도로변 지점"""
+    """Rural roadside points beyond walking distance of apartments"""
     kinds = [k for k in geo.SPEED if not k.startswith("motorway")]
     p, areas = geo.road_vertices(kinds, STEP), geo.suburbs()
     inside = areas.geometry.union_all()
@@ -49,7 +50,7 @@ def water_area(xy: np.ndarray) -> np.ndarray:
 
 
 def view_rank(xy: np.ndarray, water: np.ndarray, points: np.ndarray, points_water: np.ndarray):
-    """반경 1km 도로변 지점 대비 수변 조망 백분위"""
+    """Percentile of the water view among roadside points within 1 km"""
     tree, out = cKDTree(points), np.full(len(xy), np.nan)
     for start in range(0, len(xy), 20_000):
         near = tree.query_ball_point(xy[start : start + 20_000], NEAR, workers=-1)
@@ -81,7 +82,7 @@ def load_points(workers: int = 4) -> pd.DataFrame:
 
 
 class Spots:
-    """도로변 지점과 시점별 변수"""
+    """Roadside points and their features at a given time"""
 
     def __init__(self, panel: Panel):
         self.panel, self.points = panel, load_points()
@@ -97,7 +98,7 @@ class Spots:
         return np.log1p(np.minimum(d, FAR))
 
     def features(self, year: int | None = None) -> np.ndarray:
-        """해당 연도 1월 1일 기준. None은 자료 기준일"""
+        """As of January 1 of the year. None: as of the last day in the data"""
         if year not in self.cache:
             now = self.panel.S["end"].max() - pd.Timedelta(days=1)
             day = now if year is None else pd.Timestamp(f"{year}-01-01")
@@ -127,7 +128,7 @@ class SpotModel:
             self.X[year == y] = spots.features(int(y))[self.candidates[year == y]]
 
     def fit(self, before: int | None = None) -> Self:
-        """before년 이전 개업으로 학습. 능형 벌점, 뉴턴법"""
+        """Learns from openings before that year. Ridge penalty, Newton's method"""
         year = self.events["year"].to_numpy()
         use = np.ones(len(year), bool) if before is None else year < before
         rows, size = np.repeat(use, self.size), self.size[use]
@@ -152,7 +153,7 @@ class SpotModel:
         return (self.spots.features(year) - self.mean) / self.std @ self.coef
 
     def rank_nearby(self, score: np.ndarray) -> np.ndarray:
-        """반경 1km 후보 대비 실제 개업지의 백분위"""
+        """Percentile of each opening among its candidates within 1 km"""
         s = score[self.candidates]
         own = np.repeat(s[self.chosen], self.size)
         below = np.add.reduceat((s < own) + (s == own) / 2, self.start)

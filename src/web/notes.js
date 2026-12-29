@@ -1,31 +1,32 @@
-/* 제목 옆 i 단추와 설명 창. 글은 notes.md */
+/* The i buttons next to titles and the window they open. Texts: notes.ko.md, notes.en.md */
 const { reused, fresh, models, survival, sizes } = RESULTS,
   WITHIN_200M = reused + ((100 - reused) * fresh.food_200m) / 100,
   [TOP_KEPT, ...OTHERS_KEPT] = survival.bands.map(b => integer(b.y5[0])),
-  KEPT = [...new Set(OTHERS_KEPT.sort())].join("~");
+  keptElsewhere = () => fromTo(...new Set(OTHERS_KEPT.sort())),
+  POINT_COUNT = { man: integer(POINTS / 1e4), points: integer(Math.round(POINTS / 1e4) * 1e4) };
 
-/** 설명 글의 {이름} 자리에 들어가는 계산값 */
-const VALUES = {
-  "음식점 땅": integer(reused),
-  "200m 안": integer(WITHIN_200M),
-  "도로변 200m 안": integer(fresh.road_food_200m),
-  "상위 10% 적중": integer(RESULTS.deciles[0]),
-  "다른 자리 유지율": KEPT,
-  "상위 1% 배율": integer(BANDS[0].lift),
-  "지점 수": integer(POINTS / 1e4),
-  "4개 요인 점수": decimal(models.spot[0]),
-  "4개 요인 등수": integer(100 - models.spot[0]),
-  "대형카페 조망 배율": decimal(RESULTS.view.large[0]),
-  "소형카페 조망 배율": decimal(RESULTS.view.small[0]),
-  올해: YEAR,
-  기준일: SNAPSHOT,
-  "카페 면적": integer(sizes.cafe),
-  "카페 평수": integer(sizes.cafe / 3.3058),
-};
-const fillIn = name =>
-  NOTES[name].map(p => p.replace(/\{(.+?)\}/g, (all, key) => VALUES[key] ?? all));
+/** Computed values for the {names} in the notes */
+const noteValues = () => ({
+  ...POINT_COUNT,
+  former: integer(reused),
+  former_200m: integer(WITHIN_200M),
+  roadside_200m: integer(fresh.road_food_200m),
+  top10: integer(RESULTS.deciles[0]),
+  kept_elsewhere: keptElsewhere(),
+  lift_top1: integer(BANDS[0].lift),
+  score: decimal(models.spot[0]),
+  position: integer(100 - models.spot[0]),
+  view_large: decimal(RESULTS.view.large[0]),
+  view_small: decimal(RESULTS.view.small[0]),
+  year: YEAR,
+  date: lastDay(),
+  cafe_sqm: integer(sizes.cafe),
+  cafe_pyeong: integer(sizes.cafe / 3.3058),
+  cafe_sqft: integer(Math.round(sizes.cafe * 1.07639) * 10),
+});
+const fillIn = name => NOTES[LANG][name].map(p => insert(p, noteValues()));
 
-/** 설명하는 그림을 가리지 않는 자리: 그림의 오른쪽, 왼쪽, 위. 모두 좁으면 단추 아래나 위 */
+/** A spot that leaves the figure in view: right of it, left, above, or else next to the button */
 function besides(button, w, h) {
   const { left, top, bottom } = button.getBoundingClientRect(),
     figure = button.closest("figure, #slip")?.getBoundingClientRect();
@@ -49,11 +50,11 @@ function explain(button, name) {
 }
 
 function info(name) {
-  if (!NOTES[name]) return "";
+  if (!NOTES[LANG][name]) return "";
   const b = make("button", "i", "info"),
     mouse = run => e => e.pointerType === "mouse" && run();
   b.type = "button";
-  b.setAttribute("aria-label", `${name} 설명`);
+  b.setAttribute("aria-label", word("about", { name }));
   b.setAttribute("aria-describedby", "tip");
   b.onpointerenter = mouse(() => explain(b, name));
   b.onpointerleave = mouse(hush);

@@ -1,4 +1,4 @@
-/* 커피잔 지도: 첫 화면에서는 크게, 다른 쪽에서는 왼쪽 아래 축소 지도 */
+/* Map in the coffee cup: large on the first page, a small one at the bottom left elsewhere */
 const cupBox = $("#cup"),
   back = $("#grow"),
   bubble = $("#spot"),
@@ -16,7 +16,7 @@ let cupMap = null,
   dragging = false;
 const enlarged = () => cupBox.classList.contains("peek");
 
-/** 경기도 전체가 잔에 들어오는 배율 */
+/** Zoom at which all of Gyeonggi fits in the cup */
 const overview = () => Math.log2(EARTH / 512 / (157e3 / $("#cupmap").clientWidth));
 
 function fit() {
@@ -25,7 +25,7 @@ function fit() {
   page.style.setProperty("--peek", Math.min(1, PEEK[+phone.matches] / size));
 }
 
-/** 잔 크기에 맞춰 이름표, 핀, 조작 방식 조정 */
+/** Labels, pins and controls to suit the size of the cup */
 function level() {
   const open = home() || enlarged();
   scale = home() ? 1 : +page.style.getPropertyValue(enlarged() ? "--peek" : "--mini");
@@ -43,13 +43,13 @@ function level() {
   tag();
 }
 
-/** 휴대폰 첫 화면은 확대 전까지 끌기 대신 화면 이동 */
+/** On a phone's first page a drag scrolls the page until the map is zoomed in */
 function grip() {
   const still = phone.matches && home() && cupMap.getZoom() < overview() + 0.3;
   cupMap.dragPan[(home() || enlarged()) && !still ? "enable" : "disable"]();
 }
 
-/** 넓은 지도에서는 가장 가까운 점수 지점 선택 */
+/** When zoomed out, a click picks the nearest scored point */
 function snap({ lng, lat }) {
   if (cupMap.getZoom() > 11.5) return { lat, lon: lng };
   const [x, y] = TM.fwd(lat, lng),
@@ -60,13 +60,16 @@ function snap({ lng, lat }) {
   return best ? at(best.x, best.y, {}) : { lat, lon: lng };
 }
 
-/** 가리킨 곳의 읍·면과 점수 */
+/** Township and score under the pointer */
 function hint(e) {
   if (e.cafe || !(home() || enlarged())) return;
   const p = snap(e.lngLat),
     [x, y] = TM.fwd(p.lat, p.lon),
     near = pointsNear(x, y, REACH).reduce((a, q) => (!a || q.d < a.d ? q : a), null);
-  if (near) say(e.originalEvent, [[NAMES[ROAD.town[near.j]], rankText(ROAD.p[near.j] / 100)]]);
+  if (near)
+    say(e.originalEvent, [
+      [addressName(NAMES[ROAD.town[near.j]]), rankText(ROAD.p[near.j] / 100)],
+    ]);
   else hush();
 }
 
@@ -85,7 +88,7 @@ function peek(on) {
   );
 }
 
-/** 쪽을 옮기면 축소. 줄어드는 동안에는 마우스가 지나가도 그대로 */
+/** Shrinks on a page change, and ignores the mouse while shrinking */
 function shut() {
   clearTimeout(timer);
   inside = false;
@@ -93,11 +96,11 @@ function shut() {
   cupBox.classList.remove("peek");
 }
 
-/** 경기도 전체가 보이는 처음 상태 */
+/** Back to the view of all Gyeonggi */
 const rest = (duration = 300) =>
   cupMap?.easeTo({ center: HOME, zoom: overview(), bearing: 0, duration });
 
-/** 분석 쪽에서 고른 위치의 이름표와 이동 단추 */
+/** Name of a place picked from an analysis page, with a button that leads to it */
 function tag() {
   const r = SELECTED;
   bubble.hidden = true;
@@ -107,20 +110,20 @@ function tag() {
     half = cupMap.getContainer().clientWidth / 2;
   if (Math.hypot(p.x - half, p.y - half) > half) return;
   bubble.hidden = false;
-  bubble.firstChild.textContent = `${short(r)} · ${r.kind === "ok" ? rankText(r.pct) : "점수 없음"}`;
+  bubble.firstChild.textContent = `${short(r)} · ${r.kind === "ok" ? rankText(r.pct) : word("no_score")}`;
   const x = lens.left + (p.x / half / 2) * lens.width - bubble.offsetWidth / 2,
     y = lens.top + (p.y / half / 2) * lens.height - bubble.offsetHeight - 16;
   bubble.style.left = Math.max(8, Math.min(innerWidth - bubble.offsetWidth - 8, x)) + "px";
   bubble.style.top = y + "px";
 }
 
-/** 잔이 커지는 동안 이름표도 함께 이동 */
+/** Moves the name along while the cup grows */
 function follow() {
   tag();
   if (performance.now() - opened < 400) requestAnimationFrame(follow);
 }
 
-/** WebGL 미지원: 그림 지도로 대체 */
+/** Without WebGL: a picture instead of the map */
 function flat() {
   page.classList.add("flat");
   $("#cupmap").style.backgroundImage = `url(${ART.relief})`;
@@ -171,7 +174,7 @@ function pour() {
   hoverCup();
 }
 
-/** 마우스가 잔이나 이름표에 있는 동안 확대. 단추 위에서는 크기를 바꾸지 않음 */
+/** The cup stays large while the mouse is on it or on the name. The button changes nothing */
 function hoverCup() {
   const mouse = run => e => e.pointerType === "mouse" && run(),
     enter = () => {
@@ -183,7 +186,7 @@ function hoverCup() {
       if (!dragging) peek(false);
     });
   for (const part of [cupBox, bubble]) {
-    // 멈춘 마우스 밑으로 잔이 지나갈 때는 확대하지 않고, 이미 커진 잔은 유지
+    // a cup that slides under a resting mouse stays small, and a large one stays large
     part.addEventListener(
       "pointerenter",
       mouse(() => enlarged() && enter()),

@@ -1,4 +1,4 @@
-/* 점수 타일, 표식, 주변 랜드마크 */
+/* Score tiles, icons and nearby landmarks */
 const TILE = 256;
 const world = (lat, lon) => {
   const s = Math.sin((lat * Math.PI) / 180);
@@ -28,7 +28,7 @@ for (let i = 0; i < CELLS; i++) {
 }
 let MIN_SCORE = 75;
 
-/** 도로변 점수 타일 */
+/** One map tile of roadside scores */
 function scoreTile(min, z, x, y) {
   const size = TILE * 2,
     canvas =
@@ -157,9 +157,9 @@ function createMap(container, solid, options) {
     attributionControl: false,
     renderWorldCopies: false,
     fadeDuration: 120,
-    locale: { "Map.Title": solid ? "주변 지도" : "입지 점수 지도", "Marker.Title": "선택 위치" },
     ...options,
   });
+  nameMap(map, solid);
   map.on("error", () => {});
   map.on("styleimagemissing", ({ id }) => {
     const image =
@@ -173,18 +173,25 @@ function createMap(container, solid, options) {
   for (const layer of ["cafe", "cafe-cup"]) {
     map.on("mousemove", layer, e => {
       const { i } = e.features[0].properties,
-        end = CAFES.end[i];
+        to = CAFES.end[i],
+        area = unit(integer(CAFES.area[i]), word("sqm"));
       e.cafe = true;
       say(e.originalEvent, [
-        [
-          "",
-          `${CAFES.year[i]}년 개업 · ${integer(CAFES.area[i])}㎡ · ${end ? end + "년 폐업" : "영업 중"}`,
-        ],
+        ["", word(to ? "cafe_closed" : "cafe_open", { from: CAFES.year[i], to, area })],
       ]);
     });
     map.on("mouseleave", layer, hush);
   }
   return map;
+}
+
+/** Title and place names of a map in the page's language */
+function nameMap(map, solid) {
+  map.getCanvas().setAttribute("aria-label", word(solid ? "site_map" : "score_map"));
+  styled(map, () => {
+    for (const id of NAMED)
+      if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", placeName());
+  });
 }
 
 const ring = (x, y, r) =>
@@ -196,7 +203,7 @@ const ring = (x, y, r) =>
 for (const list of Object.values(ART.landmarks))
   for (const q of list) q.push(...TM.fwd(q[2], q[1]));
 
-/** 종류별로 가깝고 알려진 곳 */
+/** Close and well-known places of each kind */
 function nearby(x, y, from = 0) {
   const rule = {
     station: [16e3, 2, (v, d) => -d],
@@ -210,7 +217,7 @@ function nearby(x, y, from = 0) {
       ART.landmarks[type]
         .map(([name, lon, lat, v, a, b]) => ({
           type,
-          name,
+          name: landmarkName(name, type),
           lon,
           lat,
           v,

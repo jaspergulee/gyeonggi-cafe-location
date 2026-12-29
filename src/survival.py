@@ -1,6 +1,6 @@
-"""카페 자리의 유지 기간
+"""How long a site stays a cafe
 
-폐업 1년 안에 같은 자리에서 절반 이상 면적의 카페가 개업하면 유지로 간주
+It still counts if a cafe at least half as large opens there within a year of the closing
 """
 
 import numpy as np
@@ -13,7 +13,7 @@ GAP, RADIUS, MIN_RATIO = pd.Timedelta(days=365), 40.0, 0.5
 
 
 def site_spells(ev: pd.DataFrame, S: pd.DataFrame) -> pd.DataFrame:
-    """개업별 승계 포함 종료일"""
+    """End date of each opening, successors included"""
     shops = S[S["is_cafe"] & S["x"].notna() & (S["site_id"] == S["store_id"])]
     shops = shops.reset_index(drop=True)
     tree, parcels = cKDTree(shops[["x", "y"]].to_numpy()), shops.groupby("parcel_key").indices
@@ -43,7 +43,7 @@ def site_spells(ev: pd.DataFrame, S: pd.DataFrame) -> pd.DataFrame:
 
 
 def observe(d: pd.DataFrame, until: pd.Timestamp) -> pd.DataFrame:
-    """관찰 종료일까지의 기간(년)과 종료 여부"""
+    """Years observed, and whether the cafe ended in that time"""
     d = d[d["open_date"] < until]
     days = (d["site_end"].clip(upper=until) - d["open_date"]).dt.days.clip(lower=1)
     return d.assign(time=days / 365.25, event=d["site_closed"] & (d["site_end"] < until))
@@ -59,7 +59,7 @@ def kaplan_meier(time: np.ndarray, event: np.ndarray, at, weight=None) -> np.nda
 
 
 def retention(d: pd.DataFrame, years=(1, 3, 5), n_boot: int = 500) -> dict:
-    """연차별 유지율(%)과 90% 구간"""
+    """Share kept after each number of years (%), with 90% intervals"""
     time, event, rng = d["time"].to_numpy(), d["event"].to_numpy(), np.random.default_rng(0)
     city = d["city"].to_numpy()
     draws = [kaplan_meier(time, event, years, cluster_weights(city, rng)) for _ in range(n_boot)]

@@ -100,7 +100,7 @@ function locate(q) {
           lon,
         }
       : {
-          error: "좌표 범위 오류",
+          error: () => word("outside_korea"),
         };
   }
   const s = q
@@ -131,10 +131,13 @@ function locate(q) {
   const answer = (kind, h, label) => {
     if (h.length > 1)
       return {
-        error: `중복 지명 · 시군, 읍·면 입력 필요: ${h
-          .slice(0, 6)
-          .map(a => label(a.e))
-          .join(", ")}`,
+        error: () =>
+          word("ambiguous", {
+            names: h
+              .slice(0, 6)
+              .map(a => addressName(label(a.e)))
+              .join(korean() ? ", " : "; "),
+          }),
       };
     const { e, rest } = h[0],
       [, a, b] = rest.match(/^(\d+)(?:-(\d+))?/),
@@ -147,7 +150,7 @@ function locate(q) {
     return err > 500
       ? {
           far: at(p.x, p.y, {}),
-          error: `${name}: 위치 자료 부족 · 지도에서 직접 선택`,
+          error: () => word("unlocated", { name: addressName(name) }),
         }
       : at(p.x, p.y, {
           name,
@@ -166,16 +169,16 @@ function locate(q) {
       ? answer("parcel", m, e => `${e[0]} ${e[1]} ${e[2]}`)
       : {
           far,
-          error: h.some(a => /^산\d/.test(a.rest))
-            ? `${q}: 산 번지 미지원 · 지도에서 직접 선택`
-            : `${e[1]} ${e[2]}: 번지 입력 필요`,
+          error: () =>
+            h.some(a => /^산\d/.test(a.rest))
+              ? word("mountain", { q })
+              : word("need_lot", { name: addressName(`${e[1]} ${e[2]}`) }),
         };
   }
   const em = DATA.places.parcel.list.find(e => s.includes(e[1]));
   return {
     far: em && at(em[5][0], em[6][0], {}),
-    error: em
-      ? `${em[1]}: 지번 또는 도로명 번호 입력 필요`
-      : `${q}: 검색 결과 없음 · 경기도 읍·면만 지원`,
+    error: () =>
+      em ? word("need_number", { name: addressName(em[1]) }) : word("not_found", { q }),
   };
 }

@@ -1,4 +1,4 @@
-"""건축물대장 기반 대지·건물 면적과 신축 여부"""
+"""Lot and building areas and new buildings, from the building register"""
 
 import re
 
@@ -17,7 +17,7 @@ def district_codes() -> dict[str, str]:
 
 
 def parcel_number(address, codes: dict[str, str]) -> str | None:
-    """지번주소의 19자리 필지번호"""
+    """19-digit parcel number of a lot address"""
     if not isinstance(address, str):
         return None
     words = address.split()

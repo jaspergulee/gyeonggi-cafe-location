@@ -1,7 +1,7 @@
-"""단일 HTML 대시보드 생성
+"""Builds the dashboard, a single HTML file in Korean and English
 
 uv run python src/dashboard.py
-uv run python src/dashboard.py --page  # 글, 색, 배치만 바꿨을 때: 다시 계산하지 않음
+uv run python src/dashboard.py --page  # after changes to text, color or layout: no new computation
 """
 
 import base64
@@ -22,11 +22,12 @@ from stats import percentile
 PAGE = ROOT / "index.html"
 SOURCE = ROOT / "src"
 SCRIPTS = [
-    "data", "analyze", "address", "charts", "notes", "cup", "layers", "maps", "panel",
+    "roman", "data", "analyze", "address", "charts", "notes", "cup", "layers", "maps", "panel",
     "summary", "cupmap", "scene", "main",
 ]  # fmt: skip
+LANGUAGES = ["ko", "en"]
 TYPES = {".webp": "image/webp", ".woff2": "font/woff2"}
-RESOLUTION = 2.5  # 좌표 저장 단위 (m)
+RESOLUTION = 2.5  # step of the stored coordinates (m)
 
 
 def encode(values, dtype: str) -> str:
@@ -40,7 +41,7 @@ def encode_xy(xy: np.ndarray) -> dict:
 
 
 def road_data(spots: Spots, score: np.ndarray) -> dict:
-    """300m 격자 순서로 압축한 도로변 지점"""
+    """Roadside points, packed in the order of a 300 m grid"""
     u, X, step = spots.xy / SPACING, spots.features(), np.log1p(FAR) / 255
     low = np.floor(u.min(0))
     cells, cell, count = np.unique(
@@ -124,7 +125,7 @@ def art() -> dict:
 
 
 def notes(text: str) -> dict[str, list[str]]:
-    """제목별 설명 문단"""
+    """Paragraphs under each heading"""
     _, *parts = re.split(r"^## (.+)$", text, flags=re.MULTILINE)
     paragraphs = lambda body: [" ".join(p.split()) for p in re.split(r"\n\s*\n", body) if p.strip()]
     return {title.strip(): paragraphs(body) for title, body in zip(parts[::2], parts[1::2])}
@@ -138,9 +139,10 @@ def assemble(data: dict) -> str:
         "__MAP_STYLE__": read("vendor/maplibre-gl.css"),
         "__MAP_LIBRARY__": read("vendor/maplibre-gl.js").split("//# sourceMappingURL")[0],
         "__STYLE__": style,
+        "__WORDS__": read("web/words.js"),
         "__SCRIPT__": "\n".join(read(f"web/{name}.js") for name in SCRIPTS),
         "__ART__": pack(art()),
-        "__NOTES__": pack(notes(read("web/notes.md"))),
+        "__NOTES__": pack({lang: notes(read(f"web/notes.{lang}.md")) for lang in LANGUAGES}),
         "__DATA__": pack(data),
     }
     page = read("web/page.html")
@@ -162,7 +164,7 @@ def calculate() -> dict:
 
 
 def embedded() -> dict:
-    """만들어 둔 화면에 들어 있는 계산 결과"""
+    """Results stored in the page built before"""
     text = PAGE.read_text(encoding="utf-8").split("const DATA = ", 1)[1]
     return json.JSONDecoder().raw_decode(text)[0]
 

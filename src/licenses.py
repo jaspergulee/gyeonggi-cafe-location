@@ -1,4 +1,4 @@
-"""인허가 원자료 정제"""
+"""Cleans the raw business licenses"""
 
 import re
 

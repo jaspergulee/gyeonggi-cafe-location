@@ -1,15 +1,15 @@
-/** 커피잔과 값의 목록 */
+/** Cups with values, and the titles above the charts */
 const parts = (host, text) => host.replaceChildren(...text.split(" · ").map(s => make("span", s)));
 const cupRow = (id, name, sub, rows) => {
   const host = $(id),
-    cap = make("figcaption", name),
+    cap = make("figcaption", word(name)),
     row = make("div", null, "shelf");
-  cap.append(info(name));
-  if (sub) cap.append(make("small", sub));
+  cap.append(info(word(name)));
+  if (sub) cap.append(make("small", word(sub)));
   rows.forEach(([share, value, label, sub]) => {
     const d = make("div"),
       t = make("div");
-    t.append(make("b", value), make("span", label));
+    t.append(make("b", value), make("span", word(label)));
     if (sub) t.append(make("small", sub));
     d.append(cup(share, null, "ink"), t);
     row.append(d);
@@ -19,84 +19,74 @@ const cupRow = (id, name, sub, rows) => {
 
 function summary() {
   const { sparse } = RESULTS,
-    period = `${RESULTS.from}~${YEAR}년 개업 ${RESULTS.n}곳`,
-    points = v => decimal(v) + "점";
-  $("#kpi").append(
+    period = word("period", { from: RESULTS.from, to: YEAR, n: RESULTS.n }),
+    scored = (v, name, n) => [v, points(v), name, n && sample(n)],
+    share = (v, name) => [v, percent(v), name];
+  FIGURES.length = 0;
+  $("#kpi").replaceChildren(
     ...[
       [
         "why",
         reused,
         percent(reused),
-        "음식점 이력 부지 입점",
-        `200m 이내 ${percent(WITHIN_200M)} · 도로변 전체 ${percent(fresh.road_food_200m)}`,
+        "former",
+        { near: percent(WITHIN_200M), road: percent(fresh.road_food_200m) },
       ],
-      [
-        "trust",
-        RESULTS.deciles[0],
-        percent(RESULTS.deciles[0]),
-        "점수 상위 10% 입지 적중",
-        "무작위 10%",
-      ],
-      [
-        "after",
-        survival.bands[0].y5[0],
-        TOP_KEPT + "%",
-        "상위 5% 입지 5년 유지율",
-        `그 외 ${KEPT}%`,
-      ],
-    ].map(([view, share, value, name, sub], i) => {
+      ["trust", RESULTS.deciles[0], percent(RESULTS.deciles[0]), "hits"],
+      ["after", survival.bands[0].y5[0], TOP_KEPT + "%", "kept", { range: keptElsewhere() }],
+    ].map(([view, share, value, name, values], i) => {
       const box = make("div", null, "kpi"),
-        link = make("a", name),
+        link = make("a", word(name)),
         head = make("strong"),
         small = make("small");
       box.dataset.for = view;
       box.style.setProperty("--i", i);
       link.href = "#" + view;
-      head.append(link, info(name));
-      parts(small, sub);
+      head.append(link, info(word(name)));
+      parts(small, word(name + "_sub", values));
       box.append(cup(share), make("b", value), head, small);
       return box;
     }),
   );
 
-  parts($("#whysub"), `대형카페 ${RESULTS.conditions.n}곳과 도로변 전체의 비교`);
-  cupRow("#alone", "요인별 예측 점수", "개업지 평균 백분위 · 무작위 50", [
-    [models.spot[0], points(models.spot[0]), "4개 요인"],
-    [models.food[0], points(models.food[0]), "음식점 이력 단독"],
-    [models.building[0], points(models.building[0]), "건물 인접 단독"],
+  parts($("#whysub"), word("why_sub", { n: RESULTS.conditions.n }));
+  cupRow("#alone", "by_factor", "mean_random", [
+    scored(models.spot[0], "all_factors"),
+    scored(models.food[0], "food_only"),
+    scored(models.building[0], "building_only"),
   ]);
-  figure("#cond", "요인별 해당 비율", null, 280, drawConditions);
-  figure("#ratio", "수변 조망 상위 20% 입점 배율", "도로변 전체 대비 · 90% 구간", 120, drawRatio);
+  figure("#cond", "conditions", null, 280, drawConditions);
+  figure("#ratio", "view_lift", word("view_lift_sub"), 120, drawRatio);
 
-  parts($("#trustsub"), `${period} · 전년도까지 자료로 예측`);
-  figure("#ten", "점수 구간별 신규 대형카페 비율", "도로변 10분위", 230, drawDeciles);
-  figure("#maps", "모델별 예측 점수", "개업지 평균 백분위 · 90% 구간", 230, drawModels);
-  cupRow("#split", "조건별 예측 점수", "개업지 평균 백분위 · 무작위 50", [
-    [RESULTS.same_city, points(RESULTS.same_city), "동일 시군 내 비교"],
-    [fresh.score, points(fresh.score), "음식점 이력 외 부지", fresh.n + "곳"],
-    [RESULTS.within_1km, points(RESULTS.within_1km), "반경 1km 내 비교"],
-    [sparse.score, points(sparse.score), "카페 희소 지역", sparse.n + "곳"],
+  parts($("#trustsub"), word("trust_sub", { period }));
+  figure("#ten", "deciles", word("deciles_sub"), 230, drawDeciles);
+  figure("#maps", "by_model", word("mean_interval"), 230, drawModels);
+  cupRow("#split", "harder", "mean_random", [
+    scored(RESULTS.same_city, "same_city"),
+    scored(fresh.score, "fresh", fresh.n),
+    scored(RESULTS.within_1km, "same_1km"),
+    scored(sparse.score, "sparse", sparse.n),
   ]);
 
-  parts($("#aftersub"), "유지율: 카페 업종 유지 비율 · 1년 내 카페 승계 포함");
+  parts($("#aftersub"), word("after_sub"));
   figure(
     "#trend",
-    "연도별 신규 대형카페",
-    `${YEAR}년 ${SNAPSHOT} 기준 ${RESULTS.yearly.n.at(-1)}곳`,
+    "by_year",
+    word("by_year_sub", { year: YEAR, date: lastDay(), n: RESULTS.yearly.n.at(-1) }),
     230,
     drawYearly,
   );
   figure(
     "#last",
-    "점수 구간별 5년 유지율",
-    `${survival.from}년 이후 개업 ${survival.n}곳 · 90% 구간`,
+    "survival",
+    word("survival_sub", { from: survival.from, n: survival.n }),
     230,
     drawRetention,
   );
-  cupRow("#keep", "전체 대형카페", null, [
-    [survival.y3[0], percent(survival.y3[0]), "3년 유지율"],
-    [survival.y5[0], percent(survival.y5[0]), "5년 유지율"],
-    [sizes.new, percent(sizes.new), "신축 건물 비율"],
+  cupRow("#keep", "all_large", null, [
+    share(survival.y3[0], "kept_3"),
+    share(survival.y5[0], "kept_5"),
+    share(sizes.new, "new_building"),
   ]);
-  figure("#size", "면적 중앙값", null, 120, drawSizes);
+  figure("#size", "sizes", null, 120, drawSizes);
 }

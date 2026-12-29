@@ -1,6 +1,6 @@
-"""카페 분류: 업태, 상호 규칙, 상호 n-gram 모델의 결합
+"""Finds the cafes among restaurants: license category, name rules and an n-gram model of names
 
-C 카페, B 베이커리, O 기타, U 판단 보류
+C cafe, B bakery, O other, U undecided
 """
 
 import re
@@ -22,7 +22,7 @@ OTHER = {
     "휴게": ["분식", "패스트푸드", "편의점", "일반조리판매", "푸드트럭", "김밥(도시락)"],
 }  # fmt: skip
 AMBIGUOUS = ["일반|기타", "일반|경양식", "일반|까페", "휴게|기타 휴게음식점", "휴게|다방"]
-UNSURE = {"C": 0.20, "B": 0.02, "O": 0.78}  # 판단 보류 라벨의 표본 구성비
+UNSURE = {"C": 0.20, "B": 0.02, "O": 0.78}  # shares in a sample of undecided labels
 
 BRANCH = "진아언제전광원청충경공양파상여영나무성"
 NOT_FOOD = (
@@ -62,7 +62,7 @@ DESSERT = (
 
 
 def rule_label(name: pd.Series) -> pd.Series:
-    """상호 규칙 판정. 우선순위: 비음식, 주점, 식사, 커피, 디저트"""
+    """Label from the name. Rules in order: not food, pub, meals, coffee, dessert"""
     lower = [s.lower() if isinstance(s, str) else "" for s in name]
     hit = lambda pattern: np.array([re.search(pattern, s) is not None for s in lower])
     coffee, dessert, meal = hit(COFFEE), hit(DESSERT), hit(MEAL)
@@ -84,7 +84,7 @@ def ambiguous(L: pd.DataFrame) -> pd.Series:
 
 
 def reference(L: pd.DataFrame, size: int = 40000) -> pd.DataFrame:
-    """업태로 업종이 확정되는 학습 표본"""
+    """Training sample in which the license category settles the label"""
     L = L[active(L)]
     source, category = L["source"], L["category"]
     masks = {
@@ -100,7 +100,7 @@ def reference(L: pd.DataFrame, size: int = 40000) -> pd.DataFrame:
 
 
 class CafeClassifier:
-    """1단계 상호 모델, 2단계 업태·면적·연도 보정"""
+    """A model of the names, then a second one that adds category, area and year"""
 
     def __init__(self):
         tfidf = {"analyzer": "char_wb", "ngram_range": (1, 3), "sublinear_tf": True}
@@ -152,7 +152,7 @@ def train(seoul: pd.DataFrame, target: pd.DataFrame, gold: pd.DataFrame, weak: p
 
 
 def classify(L: pd.DataFrame, model: CafeClassifier, gold: pd.DataFrame) -> pd.DataFrame:
-    """인허가별 카페 확률. 우선순위: 정답 라벨, 커피 브랜드, 상호 규칙, 모델"""
+    """Probability of a cafe. In order: gold label, coffee brand, name rules, model"""
     gold = gold.set_index("license_id")["label"].replace("U", np.nan).dropna()
     is_cafe = lambda label: label.isin(["C", "B"]).astype(float)
 
@@ -183,7 +183,7 @@ def classify(L: pd.DataFrame, model: CafeClassifier, gold: pd.DataFrame) -> pd.D
 
 
 def apply_review(labels: pd.DataFrame, L: pd.DataFrame, review: pd.DataFrame) -> pd.DataFrame:
-    """교외 150㎡ 이상 일반음식점의 재판정 결과 반영"""
+    """Applies the second review of rural restaurants of 150 m² or more"""
     target = L[
         L["suburb"] & (L["source"] == "일반") & (L["open_year"] >= 2005) & (L["area"] >= 150)
     ]["license_id"]

@@ -1,4 +1,4 @@
-"""주변 지도의 랜드마크: 관광지, 호수, 산, 역, 나들목
+"""Landmarks for the 3D map: sights, lakes, mountains, stations, interchanges
 
 uv run --group web python src/landmarks.py
 """
@@ -59,7 +59,7 @@ TEMPLES = [
 
 
 def clip() -> None:
-    """OSM 원본에서 이름 있는 지점과 구역 추출"""
+    """Extracts the named points and areas from the OSM file"""
     import osmium
 
     source, (west, south, east, north) = str(DATA / "osm" / "south-korea-latest.osm.pbf"), geo.BOX
@@ -80,7 +80,7 @@ def clip() -> None:
 
 
 def named() -> pd.DataFrame:
-    """이름이 있는 OSM 지점과 구역의 대표점"""
+    """One point for each named OSM point or area"""
     if not (DATA / "osm" / "named.parquet").exists():
         clip()
     d = pd.read_parquet(DATA / "osm" / "named.parquet")
@@ -93,7 +93,7 @@ def plain(name: str) -> str:
 
 
 def visitors() -> pd.DataFrame:
-    """관광지별 최근 연간 입장객"""
+    """Visitors of each sight in the latest year"""
     text, rows = (DATA / "tourism" / "visitors.xml").read_text(encoding="utf-8"), []
     for row in re.findall(r"<row .*?</row>", text, re.DOTALL):
         name = re.search(r"detail\('[^']+'\);\">(.*?)<img", row, re.DOTALL)
@@ -132,7 +132,7 @@ def sights(places: pd.DataFrame, cities: gpd.GeoDataFrame) -> pd.DataFrame:
 
 
 def spaced(d: pd.DataFrame, gap: float) -> pd.DataFrame:
-    """앞 순위와 가까운 지점 제외"""
+    """Drops points that are too close to one ranked above them"""
     xy, keep = d[["x", "y"]].to_numpy(), []
     for i, q in enumerate(xy):
         if all(np.hypot(*(q - xy[j])) > gap for j in keep):
@@ -152,7 +152,7 @@ def lakes() -> pd.DataFrame:
 
 
 def peaks(places: pd.DataFrame) -> pd.DataFrame:
-    """반경 2.5km에서 가장 높고 주변보다 150m 이상 솟은 산"""
+    """Mountains that are the highest within 2.5 km and rise 150 m above the land around"""
     p = places[
         places["tags"].str.contains("natural=peak")
         & places["name"].str.contains(r"^\D.*[산봉악]$|^백운대$")
@@ -169,7 +169,7 @@ def peaks(places: pd.DataFrame) -> pd.DataFrame:
     height = np.where(np.abs(listed - top) < 60, listed, top)
     p = p.assign(n=height.round(), rise=top - base)
     p = p[p["rise"] > 150].sort_values("n", ascending=False)
-    parts = p["name"].str.extract(r"^(.+산)\s?(\S*[봉악])$")  # 산 이름과 봉우리 이름
+    parts = p["name"].str.extract(r"^(.+산)\s?(\S*[봉악])$")  # mountain and peak
     first = ~parts[0].duplicated()
     p["name"] = parts[0].where(first, parts[1]).fillna(p["name"]).replace(ALIAS)
     return spaced(p, 2500)[["name", "x", "y", "n"]]
@@ -183,7 +183,7 @@ def stations(places: pd.DataFrame) -> pd.DataFrame:
 
 
 def interchanges() -> pd.DataFrame:
-    """고속도로 나들목 (방향별 지점의 중앙값)"""
+    """Motorway interchanges (median of the points for each direction)"""
     t = gpd.read_parquet(DATA / "osm" / "traffic.parquet")
     t = t[(t["fclass"] == "motorway_junction") & t["name"].notna()].to_crs(CRS)
     road = cKDTree(geo.road_vertices(["motorway", "motorway_link"], 50))
