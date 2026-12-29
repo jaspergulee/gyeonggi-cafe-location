@@ -2,9 +2,11 @@
 
 읍·면 도로변 51만 지점의 대형카페 개업 가능성 평가
 
+Where do large cafes open in the countryside of Gyeonggi, Korea? A conditional logit model scores 510,000 roadside points with four factors. Tested year by year on 380 openings (2021 to 2026), the top 10% of points holds 58% of them.
+
 **[대시보드](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/)** | [분석 노트북](analysis.ipynb)
 
-![첫 화면](docs/cover.webp)
+[![대시보드: 주소 검색, 입체 지도, 분석 도표](docs/demo.webp)](https://jaspergulee.github.io/gyeonggi-cafe-location-KOR/)
 
 ![주변 지도](docs/site.webp)
 
@@ -114,3 +116,7 @@ Claude Opus 5.6 (Anthropic): 코드와 문서 작성
 ## 글꼴과 라이브러리
 
 Jua, Wanted Sans (SIL OFL 1.1) · MapLibre GL JS (BSD 3-Clause) · Lucide (ISC)
+
+## 라이선스
+
+코드는 [MIT](LICENSE). 자료, 지도, 글꼴, 라이브러리는 각 제공처의 조건을 따름
